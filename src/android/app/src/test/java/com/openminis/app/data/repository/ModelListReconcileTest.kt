@@ -40,13 +40,14 @@ class ModelListReconcileTest {
         modifiedAt: Long? = null,
         base: LLMModel = model(id),
         instance: String = inst,
+        uuid: String = "$instance/$id",
     ) = ModelEntry(
         providerInstanceId = instance,
         baseModel = base,
         overrides = overrides,
         isCustom = custom,
         isHidden = hidden,
-        uuid = "$instance/$id",
+        uuid = uuid,
         userModifiedAt = modifiedAt,
     )
 
@@ -171,6 +172,78 @@ class ModelListReconcileTest {
     }
 
     // ── what counts as a real, whole answer ──
+
+    // ── manual refresh replaces, background refresh stays conservative ──
+
+    @Test
+    fun `manual refresh of an incomplete list still deletes unlisted models`() {
+        val report = ModelListReport().apply { incomplete("the provider says more pages exist") }
+        assertEquals(ModelListAuthority.COMPLETE, report.authorityFor(manualForceRefresh = true))
+        val merged = merge(
+            listOf(entry("a"), entry("stale"), entry("renamed-away")),
+            listOf(model("a"), model("b")),
+            report.authorityFor(manualForceRefresh = true),
+        )
+        assertEquals(setOf("a", "b"), ids(merged))
+        assertEquals(setOf("stale", "renamed-away"), merged.deletedIds)
+    }
+
+    @Test
+    fun `manual refresh keeps custom and voice seed models`() {
+        val seed = LLMModel(id = "tts", displayName = "TTS", provider = "Custom", outputModalities = listOf("audio"))
+        val report = ModelListReport().apply { incomplete("a voice catalog failed") }
+        val merged = merge(
+            listOf(entry("mine", custom = true), entry("tts", base = seed), entry("stale")),
+            listOf(model("a")),
+            report.authorityFor(manualForceRefresh = true),
+            seeds = mapOf("tts" to seed),
+        )
+        assertEquals(setOf("a", "mine", "tts"), ids(merged))
+        assertEquals(setOf("stale"), merged.deletedIds)
+    }
+
+    @Test
+    fun `background refresh of an incomplete list deletes nothing`() {
+        val report = ModelListReport().apply { incomplete("the list came from a parent path") }
+        assertEquals(ModelListAuthority.PARTIAL, report.authorityFor(manualForceRefresh = false))
+        val merged = merge(
+            listOf(entry("a"), entry("b")),
+            listOf(model("a")),
+            report.authorityFor(manualForceRefresh = false),
+        )
+        assertEquals(setOf("a", "b"), ids(merged))
+        assertTrue(merged.deletedIds.isEmpty())
+    }
+
+    @Test
+    fun `a failed fetch has no authority even on manual refresh`() {
+        val report = ModelListReport().apply { failed("HTTP 401: nope") }
+        assertEquals(ModelListAuthority.PARTIAL, report.authorityFor(manualForceRefresh = true))
+    }
+
+    @Test
+    fun `historical duplicates collapse to one entry, preferring user state`() {
+        val merged = merge(
+            listOf(
+                entry("a", uuid = "dup-plain"),
+                entry("a", uuid = "dup-edited", hidden = true, modifiedAt = 9),
+                entry("a", custom = true, uuid = "dup-custom"),
+                entry("b", uuid = "b-plain"),
+                entry("b", custom = true, uuid = "b-custom"),
+            ),
+            listOf(model("a")),
+            ModelListAuthority.PARTIAL,
+        )
+        // "a" is listed once, keeping the edited entry's uuid and hidden state;
+        // unlisted "b" also collapses, preferring the non-custom entry.
+        assertEquals(2, merged.entries.size)
+        val a = merged.entries.single { it.baseModel.id == "a" }
+        assertEquals("dup-edited", a.id)
+        assertTrue(a.isHidden)
+        assertEquals(9L, a.userModifiedAt)
+        assertEquals("b-plain", merged.entries.single { it.baseModel.id == "b" }.id)
+        assertEquals(setOf("dup-plain", "dup-custom", "b-custom"), merged.removedEntryIds)
+    }
 
     @Test
     fun `a failed fetch has no authority even when it carries a list`() {

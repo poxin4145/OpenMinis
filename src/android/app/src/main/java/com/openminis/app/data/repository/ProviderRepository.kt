@@ -1280,7 +1280,9 @@ class ProviderRepository(private val context: Context) {
         // stay, so a list that recovers finds the user's groups intact: an
         // entry's id is the same when it returns. The list itself still follows
         // the provider, and the stale members are skipped by routing.
-        val prunedEntryIds = existing.filter { it.baseModel.id in merge.deletedIds }.map { it.id }.toSet()
+        // Includes collapsed historical duplicates, whose model id may survive
+        // under the kept entry while their own uuid must leave every group.
+        val prunedEntryIds = merge.removedEntryIds
         if (prunedEntryIds.isNotEmpty()) {
             if (ModelListReconcile.isSuspiciousShrink(existing.size, models.size)) {
                 android.util.Log.w("ProviderRepo", "[ModelList] replaceEntries SUSPICIOUS SHRINK before=${existing.size} after=${models.size} — group references PRESERVED as stale")
@@ -2769,11 +2771,20 @@ class ProviderRepository(private val context: Context) {
             // stand-in carries a failure reason and stops here.
             val failure = listReport.failureReason
             if (failure == null && models.isNotEmpty()) {
+                // A manual refresh that got a real, non-empty answer from the
+                // provider replaces the stored API models even when the list
+                // is marked incomplete; only background refreshes stay
+                // conservative. See ModelListReport.authorityFor.
+                val authority = listReport.authorityFor(manualForceRefresh = forceRefresh)
                 listReport.incompleteReason?.let {
-                    android.util.Log.i("ProviderRepo", "[ModelList] ${instance.label}: partial list ($it), nothing removed")
-                    reportIncomplete()
+                    if (authority == ModelListAuthority.PARTIAL) {
+                        android.util.Log.i("ProviderRepo", "[ModelList] ${instance.label}: partial list ($it), nothing removed")
+                        reportIncomplete()
+                    } else {
+                        android.util.Log.i("ProviderRepo", "[ModelList] ${instance.label}: incomplete list ($it), manual refresh replaces anyway")
+                    }
                 }
-                replaceEntries(instance.id, models, listReport.authority)
+                replaceEntries(instance.id, models, authority)
                 return ModelRefreshSource.VENDOR
             }
             if (failure != null) vendorThrew = true

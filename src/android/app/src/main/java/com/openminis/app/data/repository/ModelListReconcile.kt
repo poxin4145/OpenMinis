@@ -52,6 +52,28 @@ class ModelListReport {
 }
 
 /**
+ * How much authority a fetched list carries for this refresh.
+ *
+ * A background refresh keeps the conservative rule: a list the report marks
+ * incomplete (paging markers, a parent path, a failed voice catalog) only
+ * adds and updates, so a degraded answer cannot delete models.
+ *
+ * A manual refresh is different. The user tapped Refresh on the provider
+ * page and the provider answered successfully with a non-empty list, so
+ * that answer replaces the stored API models even when it is marked
+ * incomplete. Without this, every incomplete marker permanently stranded
+ * the previous list: models the provider renamed, dropped, or that came
+ * from an old base URL were kept forever and the list grew on each refresh.
+ * A failed fetch still has no authority at all, manual or not; the caller
+ * keeps the stored list untouched in that case.
+ */
+fun ModelListReport.authorityFor(manualForceRefresh: Boolean): ModelListAuthority = when {
+    failureReason != null -> ModelListAuthority.PARTIAL
+    manualForceRefresh -> ModelListAuthority.COMPLETE
+    else -> authority
+}
+
+/**
  * [FIX-261103-01] The rules of [ProviderRepository.replaceEntries], free of the
  * repository. Mirrors iOS `ModelListReconcile`, so the two platforms answer the
  * same list the same way.
@@ -137,6 +159,12 @@ object ModelListReconcile {
         val deletedIds: Set<String>,
         /** Model ids the list did not name and that stay. */
         val keptUnnamed: List<String>,
+        /**
+         * Entry ids that no longer exist after this merge: entries of deleted
+         * models plus historical duplicate entries collapsed by [merge].
+         * References to these must be cleared even when their model id stays.
+         */
+        val removedEntryIds: Set<String>,
     )
 
     /**
@@ -157,12 +185,21 @@ object ModelListReconcile {
     ): Merge {
         // Some /models endpoints name an id twice; one id is one entry.
         val listedModels = models.distinctBy { it.id }
-        // Prefer a non-custom entry if an id is held twice, so its uuid is reused.
-        val priorByModelId = mutableMapOf<String, ModelEntry>()
-        for (entry in existing) {
-            val current = priorByModelId[entry.baseModel.id]
-            if (current == null || current.isCustom) priorByModelId[entry.baseModel.id] = entry
-        }
+        // Historical duplicates (same instance, same model id) collapse to one
+        // entry. Prefer the entry carrying user state (userModifiedAt), then a
+        // non-custom entry, so the surviving uuid/overrides are the meaningful
+        // ones; the collapsed duplicates are reported for reference cleanup.
+        val dedupedExisting = existing
+            .groupBy { it.baseModel.id }
+            .values
+            .map { group ->
+                group.maxWithOrNull(
+                    compareBy<ModelEntry> { it.userModifiedAt != null }
+                        .thenBy { !it.isCustom }
+                        .thenBy { it.userModifiedAt ?: Long.MIN_VALUE },
+                ) ?: group.first()
+            }
+        val priorByModelId = dedupedExisting.associateBy { it.baseModel.id }
         val listed = listedModels.map { model ->
             val prior = priorByModelId[model.id]
             // Dedicated ASR/TTS id/name patterns fill the exact voice shape when
@@ -194,13 +231,15 @@ object ModelListReconcile {
         }
         val listedIds = listedModels.map { it.id }.toSet()
         val deleted = modelIdsToDelete(
-            stored = existing.map { Stored(it.baseModel.id, it.isCustom) },
+            stored = dedupedExisting.map { Stored(it.baseModel.id, it.isCustom) },
             listed = listedIds,
             seeds = voiceSeeds.keys,
             authority = authority,
         )
-        val kept = existing.filter { it.baseModel.id !in listedIds && it.baseModel.id !in deleted }
-        return Merge(listed + kept, deleted, kept.map { it.baseModel.id })
+        val kept = dedupedExisting.filter { it.baseModel.id !in listedIds && it.baseModel.id !in deleted }
+        val survivingIds = (listed + kept).map { it.id }.toSet()
+        val removedEntryIds = existing.map { it.id }.filter { it !in survivingIds }.toSet()
+        return Merge(listed + kept, deleted, kept.map { it.baseModel.id }, removedEntryIds)
     }
 
     /**
