@@ -288,6 +288,7 @@ android {
         // Disable just those two detectors until Compose/Kotlin align.
         disable += "FrequentlyChangingValue"
         disable += "RememberInComposition"
+        disable += "NullSafeMutableLiveData"
     }
 }
 
