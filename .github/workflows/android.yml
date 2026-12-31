@@ -18,8 +18,12 @@ on:
       - "deps/build_rclone_android.sh"
       - ".github/workflows/android.yml"
 
+# contents: write lets the release step publish a GitHub Release.
+# Fork PRs still get a read-only token from GitHub, and the release
+# step is gated to non-PR events on the main repo, so PR builds are
+# unaffected.
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: android-${{ github.ref }}
@@ -117,3 +121,52 @@ jobs:
           path: src/android/app/build/outputs/apk/github/release/*.apk
           if-no-files-found: error
           retention-days: 30
+
+      # Publish a GitHub Release with the APK attached, only for the
+      # main repo's main branch on push/manual runs (not the fork's
+      # android-only branch, not PRs) to avoid duplicates and
+      # permission failures. Tag includes the run number so every
+      # build gets a unique release; re-running the same run updates
+      # the existing release's asset instead of failing.
+      - name: Publish GitHub Release
+        if: >-
+          github.repository == 'poxin4145/OpenMinis-Android' &&
+          github.ref == 'refs/heads/main' &&
+          (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+          RUN_NUMBER: ${{ github.run_number }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          DATE=$(TZ=Asia/Shanghai date +%F)
+          DATE_DOT=$(TZ=Asia/Shanghai date +%Y.%m.%d)
+          TAG="android-${DATE_DOT}-${RUN_NUMBER}"
+          SHORT_SHA="${COMMIT_SHA::7}"
+          ASSET="OpenMinis-Android-${DATE}-${SHORT_SHA}.apk"
+          APK=$(ls src/android/app/build/outputs/apk/github/release/*.apk | head -1)
+          cp "$APK" "$RUNNER_TEMP/$ASSET"
+          SUBJECT=$(printf '%s' "$COMMIT_MESSAGE" | head -1)
+          if [ -z "$SUBJECT" ]; then
+            SUBJECT=$(git log -1 --pretty=%s)
+          fi
+          NOTES="$RUNNER_TEMP/release-notes.md"
+          {
+            printf 'OpenMinis Android 自动构建\n\n'
+            printf -- '- 提交：%s（`%s`）\n' "$SUBJECT" "$SHORT_SHA"
+            printf -- '- 构建日期：%s（Asia/Shanghai）\n' "$DATE"
+            printf -- '- 固定签名：本 APK 与后续版本签名一致，可直接覆盖安装并保留数据。\n'
+            printf '\n下载下方 APK 安装即可。\n'
+          } > "$NOTES"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG already exists; updating asset."
+            gh release upload "$TAG" "$RUNNER_TEMP/$ASSET" --clobber
+            gh release edit "$TAG" --title "OpenMinis Android ${DATE} (#${RUN_NUMBER})" --notes-file "$NOTES"
+          else
+            gh release create "$TAG" "$RUNNER_TEMP/$ASSET" \
+              --title "OpenMinis Android ${DATE} (#${RUN_NUMBER})" \
+              --notes-file "$NOTES" \
+              --target "$COMMIT_SHA"
+          fi
+          gh release view "$TAG" --json url --jq '"Release: " + .url' >> "$GITHUB_STEP_SUMMARY"
