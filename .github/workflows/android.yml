@@ -79,3 +79,22 @@ jobs:
           -Dorg.gradle.jvmargs="-Xmx6g -Dfile.encoding=UTF-8"
           -Pkotlin.daemon.jvmargs=-Xmx4g
           --stacktrace
+
+      # Installable APK for sideloading. Without the maintainer keystore
+      # env vars the release build falls back to debug signing, which is
+      # fine for personal installs (updates must keep the same signing).
+      - name: Build APK
+        working-directory: src/android
+        run: >-
+          ./gradlew :app:assembleGithubRelease
+          -Dorg.gradle.jvmargs="-Xmx6g -Dfile.encoding=UTF-8"
+          -Pkotlin.daemon.jvmargs=-Xmx4g
+          --stacktrace
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: openminis-apk
+          path: src/android/app/build/outputs/apk/github/release/*.apk
+          if-no-files-found: error
+          retention-days: 30
