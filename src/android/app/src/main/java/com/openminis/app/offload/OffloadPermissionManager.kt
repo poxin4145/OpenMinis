@@ -89,6 +89,14 @@ object OffloadPermissionManager {
         // is already authorized.
         ToolPermissionInfo("a11y_cli", "android-a11y-cli", PermissionCategory.INTEGRATIONS, PermissionLevel.NOT_ALLOWED),
         ToolPermissionInfo("shizuku_cli", "android-shizuku-cli", PermissionCategory.INTEGRATIONS, PermissionLevel.NOT_ALLOWED),
+        // Direct integrations (native tools, gated inside the tool by
+        // action): GitHub writes, SSH command execution, and SSH commands
+        // classified dangerous. Reads (GitHub list/get, SSH server list)
+        // are not gated. ASK_ONCE = confirm once per session by default;
+        // the user can set Bypass / Not Allowed in Settings > Permissions.
+        ToolPermissionInfo("github_write", "GitHub (write)", PermissionCategory.INTEGRATIONS, PermissionLevel.ASK_ONCE),
+        ToolPermissionInfo("ssh_execute", "SSH (run commands)", PermissionCategory.INTEGRATIONS, PermissionLevel.ASK_ONCE),
+        ToolPermissionInfo("ssh_dangerous", "SSH (dangerous commands)", PermissionCategory.INTEGRATIONS, PermissionLevel.ASK_ONCE),
     )
 
     /** Stable session-id used by NativeOffloadHandlers when calling
@@ -548,10 +556,24 @@ object OffloadPermissionManager {
      * every gate decision is logged: one INFO line per call, except BYPASS,
      * which is every call of an unrestricted tool and would only add noise.
      */
-    suspend fun checkPermissionDetailed(toolName: String, toolTitle: String, sessionId: String): Decision {
+    suspend fun checkPermissionDetailed(
+        toolName: String,
+        toolTitle: String,
+        sessionId: String,
+        // Shown in the dialog instead of the generic "Allow X access?".
+        // Callers gating a concrete operation (a GitHub commit, an SSH
+        // command) pass a one-line summary so the user approves the
+        // operation, not just the tool. Never put secrets in it.
+        description: String? = null,
+        // True: prompt for every call, ignoring any session grant (used
+        // for dangerous SSH commands). A stored BYPASS level still
+        // allows without prompting — that is the user's explicit choice
+        // in Settings > Permissions.
+        alwaysAsk: Boolean = false,
+    ): Decision {
         val level = getLevel(toolName)
         if (level == PermissionLevel.BYPASS) return Decision.allow("bypass")
-        val decision = decide(toolName, toolTitle, sessionId, level)
+        val decision = decide(toolName, toolTitle, sessionId, level, description, alwaysAsk)
         runCatching {
             com.openminis.app.logging.AppLogger.info(
                 TAG,
@@ -577,6 +599,8 @@ object OffloadPermissionManager {
         toolTitle: String,
         sessionId: String,
         level: PermissionLevel,
+        description: String? = null,
+        alwaysAsk: Boolean = false,
     ): Decision {
         return when (level) {
             PermissionLevel.BYPASS -> Decision.allow("bypass")
@@ -586,7 +610,7 @@ object OffloadPermissionManager {
                 // before any grants check or dialog so the agent can't
                 // spam the user.
                 if (has(sessionDenials, sessionId, toolName)) return Decision.deny(DenyReason.DENIED_BY_SESSION_CACHE)
-                if (has(sessionGrants, sessionId, toolName)) return Decision.allow("session_grant")
+                if (!alwaysAsk && has(sessionGrants, sessionId, toolName)) return Decision.allow("session_grant")
 
                 // Show dialog and wait for response.
                 val info = toolRegistry.find { it.toolName == toolName }
@@ -599,14 +623,14 @@ object OffloadPermissionManager {
                 try {
                     // A dialog answered while this call queued may already have decided for it.
                     if (has(sessionDenials, sessionId, toolName)) return Decision.deny(DenyReason.DENIED_BY_SESSION_CACHE)
-                    if (has(sessionGrants, sessionId, toolName)) return Decision.allow("session_grant")
+                    if (!alwaysAsk && has(sessionGrants, sessionId, toolName)) return Decision.allow("session_grant")
                     val response = withTimeoutOrNull(DECISION_TIMEOUT_MS) {
                         suspendCancellableCoroutine<Response> { cont ->
                             pendingContinuation = cont
                             _pendingRequest.value = PermissionRequest(
                                 toolName = toolName,
                                 toolTitle = toolTitle,
-                                description = "Allow ${info?.displayName ?: toolName} access?",
+                                description = description ?: "Allow ${info?.displayName ?: toolName} access?",
                                 sessionId = sessionId,
                             )
                             cont.invokeOnCancellation {

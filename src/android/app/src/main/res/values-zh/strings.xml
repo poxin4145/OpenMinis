@@ -2921,4 +2921,20 @@
     <string name="empty_chat_hint_per_chat">每个会话独立拥有 **workspace**、**attachments**、**offloads**、**browser** 目录 — 会话结束时清理。</string>
     <string name="empty_chat_hint_shared">所有会话共用 **shared**、**skills**、**memory**、**mounts** — 跨会话持久保留。</string>
     <string name="chat_link_session_missing">该会话已不存在</string>
+    <!-- GitHub 直连 -->
+    <string name="settings_section_integrations">集成</string>
+    <string name="github_title">GitHub</string>
+    <string name="github_subtitle">仓库、文件、Pull Request、Actions</string>
+    <string name="github_status_connected">已连接账号 %1$s</string>
+    <string name="github_status_not_connected">未连接</string>
+    <string name="github_token_label">Personal Access Token</string>
+    <string name="github_token_placeholder">github_pat_… 或 ghp_…</string>
+    <string name="github_connect">验证并连接</string>
+    <string name="github_disconnect">断开连接</string>
+    <string name="github_disconnect_confirm_title">断开 GitHub？</string>
+    <string name="github_disconnect_confirm_body">保存的 Token 将从本机删除，AI 将无法再访问 GitHub。</string>
+    <string name="github_help">在 GitHub 创建 fine-grained Personal Access Token（Settings > Developer settings > Personal access tokens > Fine-grained tokens）。只授予你希望 AI 使用的仓库和权限：Contents（读写）、Pull requests（读写）、Issues（只读）、Actions（只读）、Metadata（只读）。Token 加密保存在本机，绝不会发送给模型。写操作会先请你确认（设置 > 权限）。</string>
+    <string name="github_create_token">去 GitHub 创建 Token</string>
+    <string name="github_connected_ok">已连接账号 %1$s。</string>
+    <string name="github_verify_failed">Token 验证失败：%1$s</string>
 </resources>

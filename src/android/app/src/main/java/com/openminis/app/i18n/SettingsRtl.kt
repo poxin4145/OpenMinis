@@ -77,6 +77,7 @@ object SettingsRtl {
         Routes.SUB_AGENTS,
         Routes.AGENT_TOOLS,
         Routes.MCP,
+        Routes.GITHUB,
         Routes.PERMISSIONS,
         Routes.SHIZUKU,
         Routes.SYSTEM_PERMISSIONS,

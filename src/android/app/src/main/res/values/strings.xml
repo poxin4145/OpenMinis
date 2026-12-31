@@ -3129,4 +3129,20 @@
     <string name="empty_chat_hint_per_chat">Each chat gets its own **workspace**, **attachments**, **offloads**, and **browser** folders — wiped when the session ends.</string>
     <string name="empty_chat_hint_shared">All chats share **shared**, **skills**, **memory**, and **mounts** — persistent across sessions.</string>
     <string name="chat_link_session_missing">This chat no longer exists</string>
+    <!-- GitHub direct connection -->
+    <string name="settings_section_integrations">Integrations</string>
+    <string name="github_title">GitHub</string>
+    <string name="github_subtitle">Repositories, files, pull requests, Actions</string>
+    <string name="github_status_connected">Connected as %1$s</string>
+    <string name="github_status_not_connected">Not connected</string>
+    <string name="github_token_label">Personal Access Token</string>
+    <string name="github_token_placeholder">github_pat_… or ghp_…</string>
+    <string name="github_connect">Verify and connect</string>
+    <string name="github_disconnect">Disconnect</string>
+    <string name="github_disconnect_confirm_title">Disconnect GitHub?</string>
+    <string name="github_disconnect_confirm_body">The saved token will be deleted from this device. The agent will no longer be able to access GitHub.</string>
+    <string name="github_help">Create a fine-grained Personal Access Token on GitHub (Settings > Developer settings > Personal access tokens > Fine-grained tokens). Grant only the repositories and permissions you want the agent to use: Contents (read/write), Pull requests (read/write), Issues (read), Actions (read), Metadata (read). The token is stored encrypted on this device and is never sent to the model. Write operations ask for your confirmation first (Settings > Permissions).</string>
+    <string name="github_create_token">Create a token on GitHub</string>
+    <string name="github_connected_ok">Connected as %1$s.</string>
+    <string name="github_verify_failed">Could not verify the token: %1$s</string>
 </resources>

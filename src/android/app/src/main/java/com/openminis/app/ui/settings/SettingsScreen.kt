@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.Lan
 import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.Router
@@ -101,6 +102,7 @@ fun SettingsScreen(
     // [T-mcp-integration-android] MCP Integrations page, listed directly below
     // Memory. Default no-op for callers that haven't wired the route yet.
     onMcpClick: () -> Unit = {},
+    onGitHubClick: () -> Unit = {},
     // [T-soul-md] Soul settings page lives between Skills and Memory in the
     // Agent Runtime section; default no-op for callers that haven't wired
     // the route yet.
@@ -398,6 +400,19 @@ fun SettingsScreen(
                     subtitle = null,
                     onClick = onContainerDnsClick,
                     selected = selectedRow == "ContainerDns",
+                    showDivider = false,
+                )
+            }
+
+            // -- Integrations --
+            SettingsSection(title = stringResource(R.string.settings_section_integrations)) {
+                SettingsItem(
+                    icon = Icons.Outlined.Code,
+                    iconColor = Color(0xFF24292F),
+                    title = stringResource(R.string.github_title),
+                    subtitle = stringResource(R.string.github_subtitle),
+                    onClick = onGitHubClick,
+                    selected = selectedRow == "GitHub",
                     showDivider = false,
                 )
             }
