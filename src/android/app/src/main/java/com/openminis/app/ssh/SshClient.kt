@@ -241,8 +241,15 @@ object SshClient {
 
         var presentedFingerprint: String? = null
         var mismatch = false
+        // [T-android-ssh-hostkey-nullable] JSch calls getHostKey(host, null)
+        // to ask for any key type, and remove(host, null) similarly. The
+        // interface is plain Java (platform types), so declaring the
+        // parameters non-null made Kotlin insert a null check that crashed
+        // "Test connection" with "Parameter specified as non-null is null:
+        // getHostKey, parameter type". All parameters are nullable here.
         jsch.setHostKeyRepository(object : HostKeyRepository {
-            override fun check(host: String, key: ByteArray): Int {
+            override fun check(host: String?, key: ByteArray?): Int {
+                if (key == null) return HostKeyRepository.NOT_INCLUDED
                 val fingerprint = SshHostKey.fingerprint(key)
                 presentedFingerprint = fingerprint
                 return when (SshHostKey.decide(profile.hostKeyFingerprint, fingerprint)) {
@@ -259,12 +266,16 @@ object SshClient {
                 }
             }
 
-            override fun add(hostkey: HostKey, ui: UserInfo?) = Unit
-            override fun remove(host: String, type: String) = Unit
-            override fun remove(host: String, type: String, key: ByteArray) = Unit
+            override fun add(hostkey: HostKey?, ui: UserInfo?) = Unit
+            override fun remove(host: String?, type: String?) = Unit
+            override fun remove(host: String?, type: String?, key: ByteArray?) = Unit
             override fun getKnownHostsRepositoryID(): String = "openminis-ssh"
             override fun getHostKey(): Array<HostKey> = emptyArray()
-            override fun getHostKey(host: String, type: String): Array<HostKey> = emptyArray()
+            // Only the fingerprint is persisted (TOFU in check() above), not
+            // the key bytes, so there is no HostKey to hand back for any
+            // host/type — including type == null (any type). check() remains
+            // the authoritative trust decision.
+            override fun getHostKey(host: String?, type: String?): Array<HostKey> = emptyArray()
         })
 
         val session = jsch.getSession(profile.username, profile.host, profile.port)
