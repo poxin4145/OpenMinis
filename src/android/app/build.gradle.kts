@@ -584,6 +584,12 @@ dependencies {
     // deps/rclone-mobile/backends/backends.go, shared with the iOS build.
     implementation(group = "", name = "rclone", ext = "aar")
 
+    // SSH/SFTP direct server access (Settings > SSH Servers, `ssh` tool).
+    // Maintained JSch fork; pure Java, minSdk 26 compatible. No
+    // BouncyCastle: RSA/ECDSA keys work via JCA, Ed25519 needs a recent
+    // Android JCA provider.
+    implementation("com.github.mwiede:jsch:2.28.10")
+
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("com.squareup.okhttp3:okhttp-sse:4.12.0")
 

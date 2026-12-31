@@ -15631,6 +15631,8 @@ class ChatViewModel(
             "memory_get" -> executeMemoryGetTool(argsJson)
             com.openminis.app.tools.GitHubTool.NAME ->
                 com.openminis.app.tools.GitHubTool.execute(argsJson, activeSessionId, context)
+            com.openminis.app.tools.SshTool.NAME ->
+                com.openminis.app.tools.SshTool.execute(argsJson, activeSessionId, context)
             // [T-port-user-ask] Card in the chat, then wait for the user.
             // [T-user-ask-exposure-guard] A run that does not offer the tool (the
             // setting is off, a helper / sub agent, a scheduled or other headless
@@ -18295,7 +18297,8 @@ Available tools:
 - file_read: Read file contents (faster than cat).
 - file_write: Create new files or overwrite existing files (faster than echo/tee).
 - file_edit: Edit existing files with exact string replacement (old_string → new_string). Preferred over file_write for modifications — always file_read first.
-${browserPromptBullet}- github: Direct GitHub access with the user's token (Settings > GitHub): list repositories, read/commit files, create branches and pull requests, list issues/PRs and Actions runs. Write actions ask the user for confirmation. Prefer this over shell git/gh for GitHub API work.
+${browserPromptBullet}- ssh: Direct SSH access to the user's saved servers (Settings > SSH Servers): list servers, run commands, upload/download files via SFTP. Command execution asks the user for confirmation; dangerous commands always prompt. Prefer this over shell ssh/scp for saved servers.
+- github: Direct GitHub access with the user's token (Settings > GitHub): list repositories, read/commit files, create branches and pull requests, list issues/PRs and Actions runs. Write actions ask the user for confirmation. Prefer this over shell git/gh for GitHub API work.
 ${userAskPromptLine}
 
 Shared directory /var/minis/ (bidirectional read/write between shell and app):

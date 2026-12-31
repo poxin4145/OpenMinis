@@ -103,6 +103,7 @@ fun SettingsScreen(
     // Memory. Default no-op for callers that haven't wired the route yet.
     onMcpClick: () -> Unit = {},
     onGitHubClick: () -> Unit = {},
+    onSshServersClick: () -> Unit = {},
     // [T-soul-md] Soul settings page lives between Skills and Memory in the
     // Agent Runtime section; default no-op for callers that haven't wired
     // the route yet.
@@ -413,6 +414,14 @@ fun SettingsScreen(
                     subtitle = stringResource(R.string.github_subtitle),
                     onClick = onGitHubClick,
                     selected = selectedRow == "GitHub",
+                )
+                SettingsItem(
+                    icon = Icons.Outlined.Terminal,
+                    iconColor = Color(0xFF34C759),
+                    title = stringResource(R.string.ssh_title),
+                    subtitle = stringResource(R.string.ssh_subtitle),
+                    onClick = onSshServersClick,
+                    selected = selectedRow == "SshServers",
                     showDivider = false,
                 )
             }

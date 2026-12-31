@@ -198,6 +198,10 @@ object Routes {
     const val MCP = "mcp"
     /** Settings > GitHub (direct connection via Personal Access Token). */
     const val GITHUB = "github"
+    /** Settings > SSH Servers (direct SSH/SFTP to saved servers). */
+    const val SSH_SERVERS = "ssh_servers"
+    const val SSH_SERVER_DETAIL = "ssh_server/{serverId}"
+    fun sshServerDetail(serverId: String) = "ssh_server/$serverId"
     /** [T-soul-md] SOUL.md editor. */
     const val SOUL = "soul"
     const val MEMORY_FILE_EDIT = "memory_file/{fileName}/{isGlobal}"
@@ -1511,6 +1515,25 @@ fun AppNavigation(
 
         composable(Routes.GITHUB) {
             com.openminis.app.ui.settings.GitHubSettingsScreen(
+                onBack = { navController.safePopBackStack() },
+            )
+        }
+
+        composable(Routes.SSH_SERVERS) {
+            com.openminis.app.ui.settings.SshServersScreen(
+                onBack = { navController.safePopBackStack() },
+                onServerClick = { serverId ->
+                    navController.safeNavigate(Routes.sshServerDetail(serverId))
+                },
+            )
+        }
+        composable(
+            route = Routes.SSH_SERVER_DETAIL,
+            arguments = listOf(navArgument("serverId") { type = NavType.StringType }),
+        ) { backStackEntry ->
+            val serverId = backStackEntry.arguments?.getString("serverId") ?: return@composable
+            com.openminis.app.ui.settings.SshServerDetailScreen(
+                serverId = serverId,
                 onBack = { navController.safePopBackStack() },
             )
         }

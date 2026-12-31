@@ -1,0 +1,274 @@
+package com.openminis.app.ssh
+
+import android.content.Context
+import com.jcraft.jsch.ChannelExec
+import com.jcraft.jsch.ChannelSftp
+import com.jcraft.jsch.HostKey
+import com.jcraft.jsch.HostKeyRepository
+import com.jcraft.jsch.JSch
+import com.jcraft.jsch.JSchException
+import com.jcraft.jsch.Session
+import com.jcraft.jsch.UserInfo
+import com.openminis.app.logging.AppLogger
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import java.io.File
+import java.io.InputStream
+
+/**
+ * SSH/SFTP client over JSch (com.github.mwiede:jsch).
+ *
+ * Host keys are verified TOFU-style: the first connection records the
+ * server's SHA256 fingerprint in the profile; a later mismatch aborts
+ * the connection. StrictHostKeyChecking is never disabled.
+ * Credentials come from [SshServerStore]'s encrypted prefs and are
+ * never logged.
+ */
+object SshClient {
+    private const val TAG = "SshClient"
+    private const val CONNECT_TIMEOUT_MS = 15_000
+    private const val MAX_OUTPUT_CHARS = 30_000
+
+    class SshException(message: String) : Exception(message)
+
+    data class ExecResult(
+        val stdout: String,
+        val stderr: String,
+        val exitCode: Int,
+        val truncated: Boolean,
+        val timedOut: Boolean,
+    )
+
+    /** Connect and disconnect; returns the host key fingerprint seen. */
+    suspend fun testConnection(context: Context, profile: SshServerProfile): String =
+        withContext(Dispatchers.IO) {
+            val session = connect(context, profile)
+            try {
+                SshServerStore.get(context, profile.id)?.hostKeyFingerprint
+                    ?: profile.hostKeyFingerprint
+                    ?: ""
+            } finally {
+                session.disconnect()
+            }
+        }
+
+    suspend fun execute(
+        context: Context,
+        profile: SshServerProfile,
+        command: String,
+        timeoutSeconds: Int = 120,
+    ): ExecResult = withContext(Dispatchers.IO) {
+        val session = connect(context, profile)
+        try {
+            val channel = session.openChannel("exec") as ChannelExec
+            channel.setCommand(command)
+            channel.inputStream = null
+            val stdoutStream = channel.inputStream
+            val stderrStream = channel.errStream
+            channel.connect(CONNECT_TIMEOUT_MS)
+            val result = coroutineScope {
+                val stdout = async(Dispatchers.IO) { readCapped(stdoutStream) }
+                val stderr = async(Dispatchers.IO) { readCapped(stderrStream) }
+                val finished = withTimeoutOrNull(timeoutSeconds.coerceIn(1, 600) * 1000L) {
+                    while (!channel.isClosed) {
+                        kotlinx.coroutines.delay(100)
+                    }
+                    true
+                }
+                if (finished == null) {
+                    channel.disconnect()
+                }
+                val (out, outTruncated) = stdout.await()
+                val (err, errTruncated) = stderr.await()
+                ExecResult(
+                    stdout = out,
+                    stderr = err,
+                    exitCode = if (finished == null) -1 else channel.exitStatus,
+                    truncated = outTruncated || errTruncated,
+                    timedOut = finished == null,
+                )
+            }
+            channel.disconnect()
+            AppLogger.info(
+                TAG,
+                "exec on ${profile.name} exit=${result.exitCode} timedOut=${result.timedOut}",
+            )
+            result
+        } catch (e: SshException) {
+            throw e
+        } catch (e: Exception) {
+            throw SshException("SSH command failed on ${profile.name}: ${e.message ?: e.javaClass.simpleName}")
+        } finally {
+            session.disconnect()
+        }
+    }
+
+    /** Upload a local file to an exact remote file path; returns bytes sent. */
+    suspend fun upload(
+        context: Context,
+        profile: SshServerProfile,
+        localFile: File,
+        remotePath: String,
+    ): Long = withContext(Dispatchers.IO) {
+        if (!localFile.isFile) throw SshException("Local file not found: ${localFile.name}")
+        withSftp(context, profile) { sftp ->
+            localFile.inputStream().use { input ->
+                sftp.put(input, remotePath)
+            }
+            localFile.length()
+        }
+    }
+
+    /** Download an exact remote file path to a local file; returns bytes received. */
+    suspend fun download(
+        context: Context,
+        profile: SshServerProfile,
+        remotePath: String,
+        localFile: File,
+    ): Long = withContext(Dispatchers.IO) {
+        localFile.parentFile?.mkdirs()
+        withSftp(context, profile) { sftp ->
+            sftp.get(remotePath).use { input ->
+                localFile.outputStream().use { output -> input.copyTo(output) }
+            }
+            localFile.length()
+        }
+    }
+
+    private suspend fun <T> withSftp(
+        context: Context,
+        profile: SshServerProfile,
+        block: (ChannelSftp) -> T,
+    ): T {
+        val session = connect(context, profile)
+        try {
+            val channel = session.openChannel("sftp") as ChannelSftp
+            channel.connect(CONNECT_TIMEOUT_MS)
+            try {
+                return block(channel)
+            } finally {
+                channel.disconnect()
+            }
+        } catch (e: SshException) {
+            throw e
+        } catch (e: Exception) {
+            throw SshException("SFTP failed on ${profile.name}: ${e.message ?: e.javaClass.simpleName}")
+        } finally {
+            session.disconnect()
+        }
+    }
+
+    private fun connect(context: Context, profile: SshServerProfile): Session {
+        val jsch = JSch()
+        when (profile.authType) {
+            SshAuthType.PASSWORD -> {
+                if (SshServerStore.password(context, profile.id) == null) {
+                    throw SshException(
+                        "No password saved for server '${profile.name}'. " +
+                            "Ask the user to add it in Settings > SSH Servers.",
+                    )
+                }
+            }
+            SshAuthType.PRIVATE_KEY -> {
+                val key = SshServerStore.privateKey(context, profile.id)
+                    ?: throw SshException(
+                        "No private key saved for server '${profile.name}'. " +
+                            "Ask the user to add it in Settings > SSH Servers.",
+                    )
+                try {
+                    jsch.addIdentity(
+                        profile.name,
+                        key.toByteArray(Charsets.UTF_8),
+                        null,
+                        SshServerStore.passphrase(context, profile.id)
+                            ?.toByteArray(Charsets.UTF_8),
+                    )
+                } catch (e: JSchException) {
+                    throw SshException(
+                        "The saved private key for '${profile.name}' could not be loaded " +
+                            "(${e.message}). RSA/ECDSA keys work everywhere; Ed25519 needs a " +
+                            "recent Android version.",
+                    )
+                }
+            }
+        }
+
+        var presentedFingerprint: String? = null
+        var mismatch = false
+        jsch.setHostKeyRepository(object : HostKeyRepository {
+            override fun check(host: String, key: ByteArray): Int {
+                val fingerprint = SshHostKey.fingerprint(key)
+                presentedFingerprint = fingerprint
+                return when (SshHostKey.decide(profile.hostKeyFingerprint, fingerprint)) {
+                    SshHostKey.Decision.TRUST_NEW -> {
+                        SshServerStore.setHostKeyFingerprint(context, profile.id, fingerprint)
+                        AppLogger.info(TAG, "recorded host key for ${profile.name}: $fingerprint")
+                        HostKeyRepository.OK
+                    }
+                    SshHostKey.Decision.MATCH -> HostKeyRepository.OK
+                    SshHostKey.Decision.MISMATCH -> {
+                        mismatch = true
+                        HostKeyRepository.CHANGED
+                    }
+                }
+            }
+
+            override fun add(hostkey: HostKey, ui: UserInfo?) = Unit
+            override fun remove(host: String, type: String) = Unit
+            override fun remove(host: String, type: String, key: ByteArray) = Unit
+            override fun getKnownHostsRepositoryID(): String = "openminis-ssh"
+            override fun getHostKey(): Array<HostKey> = emptyArray()
+            override fun getHostKey(host: String, type: String): Array<HostKey> = emptyArray()
+        })
+
+        val session = jsch.getSession(profile.username, profile.host, profile.port)
+        if (profile.authType == SshAuthType.PASSWORD) {
+            session.setPassword(SshServerStore.password(context, profile.id))
+        }
+        session.setConfig("StrictHostKeyChecking", "yes")
+        session.setConfig("PreferredAuthentications", "publickey,password,keyboard-interactive")
+        try {
+            session.connect(CONNECT_TIMEOUT_MS)
+        } catch (e: JSchException) {
+            if (mismatch) {
+                throw SshException(
+                    "Host key for ${profile.name} (${profile.host}) has CHANGED. " +
+                        "Saved: ${profile.hostKeyFingerprint}. Presented: $presentedFingerprint. " +
+                        "Refusing to connect. If the server was rebuilt, the user must clear " +
+                        "the saved fingerprint in Settings > SSH Servers after verifying it.",
+                )
+            }
+            throw SshException(
+                "Could not connect to ${profile.name} (${profile.displayTarget}): ${e.message}",
+            )
+        }
+        return session
+    }
+
+    /** Read a stream fully (so the channel never blocks) but keep only a cap. */
+    private fun readCapped(stream: InputStream): Pair<String, Boolean> {
+        val buffer = ByteArray(8192)
+        val kept = StringBuilder()
+        var truncated = false
+        while (true) {
+            val read = stream.read(buffer)
+            if (read < 0) break
+            if (kept.length < MAX_OUTPUT_CHARS) {
+                val chunk = String(buffer, 0, read, Charsets.UTF_8)
+                val room = MAX_OUTPUT_CHARS - kept.length
+                if (chunk.length > room) {
+                    kept.append(chunk.substring(0, room))
+                    truncated = true
+                } else {
+                    kept.append(chunk)
+                }
+            } else {
+                truncated = true
+            }
+        }
+        return kept.toString() to truncated
+    }
+}

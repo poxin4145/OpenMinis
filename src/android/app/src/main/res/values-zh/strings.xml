@@ -2937,4 +2937,36 @@
     <string name="github_create_token">去 GitHub 创建 Token</string>
     <string name="github_connected_ok">已连接账号 %1$s。</string>
     <string name="github_verify_failed">Token 验证失败：%1$s</string>
+    <!-- SSH 直连 -->
+    <string name="ssh_title">SSH 服务器</string>
+    <string name="ssh_subtitle">在你的服务器上执行命令、传输文件</string>
+    <string name="ssh_empty">还没有服务器。添加一台，AI 就能通过 SSH 操作它。</string>
+    <string name="ssh_add_server">添加服务器</string>
+    <string name="ssh_edit_server">编辑服务器</string>
+    <string name="ssh_name_label">名称</string>
+    <string name="ssh_name_placeholder">例如：我的 VPS</string>
+    <string name="ssh_host_label">主机</string>
+    <string name="ssh_host_placeholder">example.com 或 203.0.113.10</string>
+    <string name="ssh_port_label">端口</string>
+    <string name="ssh_username_label">用户名</string>
+    <string name="ssh_auth_label">认证方式</string>
+    <string name="ssh_auth_password">密码</string>
+    <string name="ssh_auth_private_key">私钥</string>
+    <string name="ssh_password_label">密码</string>
+    <string name="ssh_private_key_label">私钥（PEM）</string>
+    <string name="ssh_private_key_placeholder">-----BEGIN OPENSSH PRIVATE KEY-----</string>
+    <string name="ssh_passphrase_label">私钥口令（可选）</string>
+    <string name="ssh_credential_saved_hint">已保存凭据，留空则保持不变。</string>
+    <string name="ssh_test_connection">测试连接</string>
+    <string name="ssh_test_ok">连接成功。主机指纹：%1$s</string>
+    <string name="ssh_test_failed">连接失败：%1$s</string>
+    <string name="ssh_save_first_hint">先保存服务器，再测试连接。</string>
+    <string name="ssh_host_key_label">主机指纹</string>
+    <string name="ssh_host_key_none">尚未记录。首次连接时记录，之后每次连接都会校验。</string>
+    <string name="ssh_host_key_clear">清除已保存指纹</string>
+    <string name="ssh_delete_server">删除服务器</string>
+    <string name="ssh_delete_confirm_title">删除这台服务器？</string>
+    <string name="ssh_delete_confirm_body">服务器档案和已保存的凭据将从本机删除。</string>
+    <string name="ssh_help">凭据加密保存在本机，绝不会发送给模型。执行命令会先请你确认，危险命令每次都会提示（设置 > 权限）。RSA/ECDSA 密钥通用；Ed25519 密钥需要较新的 Android 版本。</string>
+    <string name="ssh_required_fields">名称、主机和用户名不能为空。</string>
 </resources>

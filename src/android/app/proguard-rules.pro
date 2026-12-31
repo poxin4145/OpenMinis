@@ -42,3 +42,9 @@
 -keepnames class okhttp3.**
 -keepnames class androidx.room.**
 -keepnames class androidx.sqlite.**
+
+# JSch loads its crypto implementations (com.jcraft.jsch.jce.*) and
+# channel types by class name via reflection; R8 renaming breaks SSH
+# at runtime in release builds only.
+-keep class com.jcraft.jsch.** { *; }
+-dontwarn com.jcraft.jsch.**

@@ -67,6 +67,7 @@ object AgentTools {
             add(subAgentTaskDefinition(rosterNames))
         }
         add(GitHubTool.definition())
+        add(SshTool.definition())
         if (userAskExposed && !isHelper) add(com.openminis.app.agent.userask.UserAskPromptText.definition())
     }
 
