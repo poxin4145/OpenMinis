@@ -36,6 +36,13 @@ fun statsBuildValue(name: String): String =
         .trim().replace("\\", "\\\\").replace("\"", "\\\"")
 
 android {
+    packaging {
+        resources {
+            // JSch and jspecify both ship this OSGi manifest; it is not
+            // needed at runtime on Android.
+            excludes += "META-INF/versions/9/OSGI-INF/MANIFEST.MF"
+        }
+    }
     namespace = "com.openminis.app"
     // [T-android-dynamic-island] Bumped 35→36 so the Android 16 (Baklava)
     // Live Updates APIs — Notification.ProgressStyle, FLAG_PROMOTED_ONGOING,
