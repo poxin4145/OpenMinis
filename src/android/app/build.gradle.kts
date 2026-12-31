@@ -38,9 +38,10 @@ fun statsBuildValue(name: String): String =
 android {
     packaging {
         resources {
-            // JSch and jspecify both ship this OSGi manifest; it is not
-            // needed at runtime on Android.
-            excludes += "META-INF/versions/9/OSGI-INF/MANIFEST.MF"
+            // JSch, jspecify and BouncyCastle ship OSGi manifests at
+            // overlapping multi-release paths; none are needed at
+            // runtime on Android.
+            excludes += "META-INF/versions/*/OSGI-INF/MANIFEST.MF"
             // BouncyCastle jar signature + JCA provider service entry:
             // we use only its lightweight crypto API (via JSch's bc.*
             // classes) and deliberately do not register it as a JCA
