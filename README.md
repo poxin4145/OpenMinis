@@ -1,7 +1,7 @@
 # OpenMinis
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
-[![Platforms](https://img.shields.io/badge/Platforms-iOS%20%7C%20Android-lightgrey.svg)](#beta-programme)
+[![Platforms](https://img.shields.io/badge/Platform-Android-lightgrey.svg)](#beta-programme)
 
 **Your private, on-device AI agent.**
 
@@ -19,15 +19,11 @@ what converge on the product.**
 
 Official website: **[openminis.app](https://openminis.app)**
 
-<a href="https://apps.apple.com/app/id6759188481">
-  <img alt="Download on the App Store" height="48" src="assets/badge-appstore.svg" />
-</a>
-&nbsp;
 <a href="https://github.com/OpenMinis/OpenMinis/releases">
   <img alt="Get the APK on GitHub" height="48" src="assets/badge-android.svg" />
 </a>
 
-![Minis on iOS — deep research, chat, agent runtime, integrations, iCloud sync and granular permissions](assets/screenshots.png)
+![Minis on Android — deep research, chat, agent runtime, integrations, iCloud sync and granular permissions](assets/screenshots.png)
 
 ---
 
@@ -103,23 +99,18 @@ media downloads, health analysis, cloud APIs and more.
 
 ---
 
-## Beta programme
-
-App Store releases can lag behind: every update waits on review, and we hold
-builds back when stability warrants it. The TestFlight build is where fixes
-and new features land first.
-
-**→ [Join the TestFlight beta](https://testflight.apple.com/join/3BdkA5c3)**
+## Downloads
 
 On Android, the [releases page](https://github.com/OpenMinis/OpenMinis/releases)
-always carries the latest APK.
+always carries the latest APK. This branch is Android-only; the iOS app was
+removed from this fork.
 
 ---
 
 ## Building from source
 
-Minis ships a Linux sandbox inside the app, so the native dependencies (iSH on
-iOS, PRoot on Android, FFmpeg, LAME, rclone) and the Alpine rootfs are **built
+Minis ships a Linux sandbox inside the app, so the native dependencies
+(PRoot, rclone) and the Alpine rootfs are **built
 from source** rather than committed as binaries.
 
 **→ See [BUILDING.md](BUILDING.md) for the full first-build guide.**
@@ -130,14 +121,6 @@ The short version:
 git clone --recurse-submodules https://github.com/OpenMinis/OpenMinis.git
 cd OpenMinis
 
-# iOS  — needs Go 1.25+ and Xcode's Metal Toolchain
-#        (xcodebuild -downloadComponent MetalToolchain)
-#        order matters: FFmpeg links against LAME
-./deps/build_lame.sh && ./deps/build_ffmpeg.sh
-./deps/build_ish.sh && ./deps/prepare_alpine_rootfs.sh
-./deps/build_rclone_ios.sh
-open src/ios/Minis.xcodeproj
-
 # Android — needs NDK r28+, Go 1.25+ and gomobile
 ./deps/build_proot.sh && ./scripts/prepare_android_sandbox.sh
 ./deps/build_rclone_android.sh
@@ -145,7 +128,7 @@ mkdir -p src/android/app/libs && cp deps/build/rclone/rclone.aar src/android/app
 cd src/android && ./gradlew :app:assembleDebug
 ```
 
-`BUILDING.md` covers the toolchain requirements per platform, the build-time
+`BUILDING.md` covers the toolchain requirements, the build-time
 customization templates, and a troubleshooting section for the failure modes
 you are most likely to hit.
 
@@ -154,9 +137,8 @@ you are most likely to hit.
 ## Repository layout
 
 ```
-src/ios/          iOS app (Swift / SwiftUI) + share, widget and file-provider extensions
 src/android/      Android app (Kotlin / Compose) + JNI native code
-src/shared/       Assets shared by both platforms
+src/shared/       Shared specifications and assets
 deps/             Native dependency build scripts and vendored sources
 docs/specs/       Architecture and interface specifications
 scripts/          Rootfs preparation and developer tooling
@@ -172,22 +154,13 @@ terms, is in [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
 
 **The sandbox** — the heart of the product:
 
-- **[iSH](https://github.com/ish-app/ish)** (GPLv3) — Linux usermode emulation on
-  iOS. We run [an ARM64 fork](https://github.com/OpenMinis/ish-arm64).
 - **[PRoot](https://github.com/termux/proot)** (GPLv2) — user-space chroot for the
   Android sandbox, via [our fork](https://github.com/OpenMinis/proot);
   **[talloc](https://talloc.samba.org)** (LGPLv3+) underpins it.
 - **[Alpine Linux](https://alpinelinux.org)** — the minirootfs the sandbox boots.
 
-**Media & text** — [FFmpeg](https://ffmpeg.org) (LGPL-2.1+),
-[LAME](https://lame.sourceforge.io) (LGPL), [cppjieba](https://github.com/yanyiwu/cppjieba) (MIT),
+**Media & text** — [cppjieba](https://github.com/yanyiwu/cppjieba) (MIT),
 [KaTeX](https://katex.org) (MIT).
-
-**iOS** — [SwiftAnthropic](https://github.com/jamesrochabrun/SwiftAnthropic),
-[SwiftMath](https://github.com/mgriebling/SwiftMath),
-[RealTimeCutVADLibrary](https://github.com/helloooideeeeea/RealTimeCutVADLibrary) (all MIT),
-[swift-cmark](https://github.com/swiftlang/swift-cmark) (BSD-2-Clause), and the
-Apple / Swift Server Workgroup packages (Apache-2.0).
 
 **Android** — [AndroidX & Jetpack Compose](https://developer.android.com/jetpack),
 [OkHttp](https://square.github.io/okhttp/), [Coil](https://coil-kt.github.io/coil/),
@@ -202,8 +175,8 @@ Apple / Swift Server Workgroup packages (Apache-2.0).
 
 OpenMinis is licensed under the **[GNU General Public License v3.0](LICENSE)**.
 
-The app links GPL-licensed components — [iSH](https://github.com/OpenMinis/ish-arm64)
-(GPLv3) and [PRoot](https://github.com/OpenMinis/proot) (GPLv2) — so the combined
+The app links GPL-licensed components — [PRoot](https://github.com/OpenMinis/proot)
+(GPLv2) — so the combined
 work is distributed under GPLv3. Bundled third-party licenses are listed in
 [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
 
