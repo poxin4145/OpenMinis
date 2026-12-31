@@ -575,11 +575,13 @@ private fun ColumnScope.ApiKeyConfigSection(
     ) {
         SettingsCardBlock {
             RowLabel(text = stringResource(R.string.provider_list_api_key))
+            // [T-android-provider-input-sanitize] Multiline so pasted text
+            // is fully visible; saving keeps only the key token / URL.
             SectionTextField(
                 value = apiKey,
                 onValueChange = onApiKeyChange,
                 placeholder = keyPlaceholder,
-                singleLine = true,
+                singleLine = false,
                 keyboardOptions = SecretKeyboardOptions,
                 visualTransformation = if (showApiKeyPlaintext) VisualTransformation.None else PasswordVisualTransformation(),
                 trailingIcon = {
@@ -633,7 +635,7 @@ private fun ColumnScope.ApiKeyConfigSection(
                     value = customBaseURL,
                     onValueChange = onCustomBaseURLChange,
                     placeholder = defaultUrl,
-                    singleLine = true,
+                    singleLine = false,
                 )
             }
             // Auto Append "/v1" toggle (not for Gemini — Gemini uses full path)
@@ -681,7 +683,7 @@ private fun ColumnScope.ApiKeyConfigSection(
     MinisButton(
         onClick = {
             if (!saveOnce.claim()) return@MinisButton
-            val trimmedBase = customBaseURL.trim()
+            val trimmedBase = com.openminis.app.data.model.ProviderInputSanitizer.sanitizeBaseUrl(customBaseURL)
             val instance = ProviderInstance(
                 id = UUID.randomUUID().toString(),
                 label = label.ifBlank { providerType.displayName },
@@ -696,7 +698,7 @@ private fun ColumnScope.ApiKeyConfigSection(
             // [T-empty-key-compat-endpoints] Never persist an empty string as
             // the key — usableApiKey() treats absent as the keyless-valid case.
             if (apiKey.isNotBlank()) {
-                providerRepository.saveApiKey(instance.id, apiKey.trim())
+                providerRepository.saveApiKey(instance.id, com.openminis.app.data.model.ProviderInputSanitizer.sanitizeApiKey(apiKey))
             }
             // Auto-refresh models (fetches from API or falls back to models.dev).
             // [T-provider-refresh-outlives-screen] (GH#265) On the repository's
@@ -1075,14 +1077,14 @@ private fun ColumnScope.OAuthConfigSection(
                     value = customBaseURL,
                     onValueChange = { customBaseURL = it },
                     placeholder = defaultUrl,
-                    singleLine = true,
+                    singleLine = false,
                 )
                 Spacer(Modifier.height(12.dp))
                 RowLabel(text = stringResource(R.string.add_provider_bearer_token))
                 SectionTextField(
                     value = manualToken,
                     onValueChange = { manualToken = it },
-                    singleLine = true,
+                    singleLine = false,
                     keyboardOptions = SecretKeyboardOptions,
                     visualTransformation = PasswordVisualTransformation(),
                 )
@@ -1102,7 +1104,7 @@ private fun ColumnScope.OAuthConfigSection(
         MinisButton(
             onClick = {
                 if (!saveOnce.claim()) return@MinisButton
-                val trimmedBase = customBaseURL.trim()
+                val trimmedBase = com.openminis.app.data.model.ProviderInputSanitizer.sanitizeBaseUrl(customBaseURL)
                 val instance = ProviderInstance(
                     id = UUID.randomUUID().toString(),
                     label = label.ifBlank { providerType.displayName },
@@ -1113,7 +1115,7 @@ private fun ColumnScope.OAuthConfigSection(
                 )
                 providerRepository.addInstance(instance)
                 // Store the manual token as API key — ProviderFactory uses loadApiKey() for all credential types
-                providerRepository.saveApiKey(instance.id, manualToken.trim())
+                providerRepository.saveApiKey(instance.id, com.openminis.app.data.model.ProviderInputSanitizer.sanitizeApiKey(manualToken))
                 // [T-provider-refresh-outlives-screen] (GH#265) Survives onSaved()'s pop.
                 providerRepository.triggerAsyncModelReconcile(instance.id)
                 onSaved()

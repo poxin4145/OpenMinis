@@ -23,6 +23,7 @@ import com.openminis.app.data.model.ModelOverrides
 import com.openminis.app.data.model.ModelGroup
 import com.openminis.app.data.model.ProviderConfig
 import com.openminis.app.data.model.ProviderCredential
+import com.openminis.app.data.model.ProviderInputSanitizer
 import com.openminis.app.data.model.ProviderInstance
 import com.openminis.app.data.model.ProviderType
 import com.openminis.app.data.model.RoutingStrategy
@@ -762,6 +763,10 @@ class ProviderRepository(private val context: Context) {
     }
 
     fun addInstance(instance: ProviderInstance): Unit = synchronized(configLock) {
+        // [T-android-provider-input-sanitize] A pasted config block must not
+        // persist as the base URL (see ProviderInputSanitizer).
+        instance.customBaseURL = instance.customBaseURL
+            ?.let { ProviderInputSanitizer.sanitizeBaseUrl(it) }?.ifEmpty { null }
         ensureConfigLoaded()
         val config = workingCopy()
         config.instances.add(instance)
@@ -897,6 +902,8 @@ class ProviderRepository(private val context: Context) {
         ModelListReconcile.isThirdPartyOpenAI(instance.providerType == ProviderType.openAI, instance.customBaseURL)
 
     fun updateInstance(instance: ProviderInstance): Unit = synchronized(configLock) {
+        instance.customBaseURL = instance.customBaseURL
+            ?.let { ProviderInputSanitizer.sanitizeBaseUrl(it) }?.ifEmpty { null }
         ensureConfigLoaded()
         val config = workingCopy()
         val idx = config.instances.indexOfFirst { it.id == instance.id }
@@ -1350,6 +1357,44 @@ class ProviderRepository(private val context: Context) {
         // no longer exists. Mirrors iOS ProviderConfigStore.removeEntry
         // (Providers/ProviderConfigStore.swift L268).
         config.agentLoopModelEntryIds.removeAll { it == entryId }
+        saveConfig(config)
+    }
+
+    /**
+     * [T-android-model-multiselect] Batch form of [removeEntry] for the
+     * provider detail multi-select delete: one config write, same cascade
+     * cleanup of model groups and the agent-loop pin.
+     */
+    fun removeEntries(entryIds: Collection<String>): Unit = synchronized(configLock) {
+        if (entryIds.isEmpty()) return@synchronized
+        ensureConfigLoaded()
+        val ids = entryIds.toSet()
+        val config = workingCopy()
+        config.modelEntries.removeAll { it.id in ids }
+        config.modelGroups.forEach { group ->
+            group.memberEntryIds.removeAll { it in ids }
+        }
+        config.agentLoopModelEntryIds.removeAll { it in ids }
+        saveConfig(config)
+    }
+
+    /**
+     * [T-android-model-multiselect] Batch hide/show. Hiding is the
+     * refresh-proof way to declutter: reconcile preserves isHidden, while a
+     * deleted API-listed model returns on the next refresh.
+     */
+    fun setEntriesHidden(entryIds: Collection<String>, hidden: Boolean): Unit = synchronized(configLock) {
+        if (entryIds.isEmpty()) return@synchronized
+        ensureConfigLoaded()
+        val ids = entryIds.toSet()
+        val config = workingCopy()
+        val now = System.currentTimeMillis()
+        for (i in config.modelEntries.indices) {
+            val e = config.modelEntries[i]
+            if (e.id in ids && e.isHidden != hidden) {
+                config.modelEntries[i] = e.copy(isHidden = hidden, userModifiedAt = now)
+            }
+        }
         saveConfig(config)
     }
 
@@ -3047,7 +3092,11 @@ class ProviderRepository(private val context: Context) {
 
     // API Key management
     fun saveApiKey(instanceId: String, key: String) {
-        encryptedPrefs.edit().putString("apikey_$instanceId", key).apply()
+        // [T-android-provider-input-sanitize] Keep only the first token: a
+        // pasted config block ("key\n模型名称:...") otherwise poisons every
+        // request. Real keys/tokens contain no whitespace.
+        val cleaned = ProviderInputSanitizer.sanitizeApiKey(key)
+        encryptedPrefs.edit().putString("apikey_$instanceId", cleaned).apply()
         // [T-provider-quota] A new key is a new quota subject.
         com.openminis.app.quota.QuotaStore.credentialsChanged()
         ProviderCredentialEdits.changed(instanceId)

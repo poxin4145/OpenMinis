@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="provider_detail_select_models">Select</string>
+    <string name="provider_detail_selected_count">%1$d selected</string>
+    <string name="provider_detail_hide_selected">Hide selected</string>
+    <string name="provider_detail_delete_selected">Delete selected (%1$d)</string>
+    <string name="provider_detail_delete_selected_confirm">Delete %1$d selected models? API-listed models may come back when the model list is refreshed; hide them instead to keep them out of the list permanently.</string>
+</resources>

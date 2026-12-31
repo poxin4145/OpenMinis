@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -177,6 +178,10 @@ fun ProviderDetailScreen(
     // same split as iOS ProviderInstanceDetailView.
     val (visibleEntries, hiddenEntries) = entries.partition { !it.isHidden }
     var hiddenExpanded by remember(instanceId) { mutableStateOf(false) }
+    // [T-android-model-multiselect] Multi-select mode for bulk hide/delete.
+    var selectionMode by remember(instanceId) { mutableStateOf(false) }
+    var selectedEntryIds by remember(instanceId) { mutableStateOf<Set<String>>(emptySet()) }
+    var showDeleteSelectedDialog by remember { mutableStateOf(false) }
     var isRefreshing by remember { mutableStateOf(false) }
     // [T-codex-dynamic-discovery GH#319] Set when the Codex discovery endpoint
     // rejects the stored credential. Shown as a dialog rather than silently
@@ -261,11 +266,15 @@ fun ProviderDetailScreen(
                             keyVisible = false
                         },
                         onSave = {
-                            providerRepository.saveApiKey(instanceId, editKeyValue)
+                            // [T-android-provider-input-sanitize] Show the
+                            // cleaned value that was actually saved.
+                            val cleanedKey = com.openminis.app.data.model.ProviderInputSanitizer
+                                .sanitizeApiKey(editKeyValue)
+                            providerRepository.saveApiKey(instanceId, cleanedKey)
                             // [T-android-provider-apikey-save-stale] Reflect the
                             // just-saved value in UI state immediately rather than
                             // re-reading the async-written prefs on recomposition.
-                            storedKey = editKeyValue
+                            storedKey = cleanedKey
                             AppLogger.info(TAG, "Saved API key for ${instance.id}")
                             isEditingKey = false
                             editKeyValue = ""
@@ -304,10 +313,13 @@ fun ProviderDetailScreen(
                 // URL input row — tighter vertical padding to match T226's
                 // SectionTextField height shrink (~-20%).
                 Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    // [T-android-provider-input-sanitize] Multiline so pasted
+                    // text is fully visible instead of hiding past line one;
+                    // saving keeps only the URL itself.
                     SectionTextField(
                         value = customBaseURL,
                         onValueChange = { customBaseURL = it },
-                        singleLine = true,
+                        singleLine = false,
                         placeholder = stringResource(R.string.provider_detail_https_api_example_placeholder),
                         fieldModifier = Modifier.bringIntoViewOnFocus(),
                     )
@@ -380,9 +392,12 @@ fun ProviderDetailScreen(
                 // row rather than a floating filled button inside the card.
                 MinisSmallTextButton(
                     onClick = {
+                        val cleanedBaseURL = com.openminis.app.data.model.ProviderInputSanitizer
+                            .sanitizeBaseUrl(customBaseURL)
+                        customBaseURL = cleanedBaseURL
                         providerRepository.updateInstance(
                             instance.copy(
-                                customBaseURL = customBaseURL.ifBlank { null },
+                                customBaseURL = cleanedBaseURL.ifBlank { null },
                                 appendV1Suffix = appendV1Suffix,
                                 // [T-provider-custom-user-agent] Blank → null →
                                 // default UA. Only the gated providers can edit
@@ -394,7 +409,7 @@ fun ProviderDetailScreen(
                         AppLogger.info(
                             TAG,
                             "Saved base URL for ${instance.id}: " +
-                                "url='${customBaseURL.ifBlank { "<default>" }}', appendV1=$appendV1Suffix, " +
+                                "url='${cleanedBaseURL.ifBlank { "<default>" }}', appendV1=$appendV1Suffix, " +
                                 "ua='${customUserAgent.ifBlank { "<default>" }}'",
                         )
                     },
@@ -686,6 +701,85 @@ fun ProviderDetailScreen(
                 }
             }
 
+
+            // [T-android-model-multiselect] Select entry + bulk actions.
+            if (entries.isNotEmpty()) {
+                if (!selectionMode) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                        horizontalArrangement = Arrangement.End,
+                    ) {
+                        MinisSmallTextButton(onClick = {
+                            selectionMode = true
+                            selectedEntryIds = emptySet()
+                        }) {
+                            Text(stringResource(R.string.provider_detail_select_models))
+                        }
+                    }
+                } else {
+                    val allSelected = selectedEntryIds.size == entries.size
+                    Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = stringResource(
+                                    R.string.provider_detail_selected_count,
+                                    selectedEntryIds.size,
+                                ),
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.weight(1f),
+                            )
+                            MinisSmallTextButton(onClick = {
+                                selectedEntryIds = if (allSelected) emptySet()
+                                    else entries.map { it.id }.toSet()
+                                if (!allSelected && hiddenEntries.isNotEmpty()) hiddenExpanded = true
+                            }) {
+                                Text(
+                                    stringResource(
+                                        if (allSelected) R.string.sessionlist_deselect_all
+                                        else R.string.sessionlist_select_all,
+                                    ),
+                                )
+                            }
+                            MinisSmallTextButton(onClick = {
+                                selectionMode = false
+                                selectedEntryIds = emptySet()
+                            }) {
+                                Text(stringResource(R.string.common_cancel))
+                            }
+                        }
+                        Row {
+                            MinisSmallOutlinedButton(
+                                onClick = {
+                                    providerRepository.setEntriesHidden(selectedEntryIds, true)
+                                    AppLogger.info(TAG, "Hid ${selectedEntryIds.size} model entries")
+                                    selectionMode = false
+                                    selectedEntryIds = emptySet()
+                                },
+                                enabled = selectedEntryIds.isNotEmpty(),
+                            ) {
+                                Text(stringResource(R.string.provider_detail_hide_selected))
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            MinisSmallOutlinedButton(
+                                onClick = { showDeleteSelectedDialog = true },
+                                enabled = selectedEntryIds.isNotEmpty(),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    contentColor = MaterialTheme.colorScheme.error,
+                                ),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
+                            ) {
+                                Text(
+                                    stringResource(
+                                        R.string.provider_detail_delete_selected,
+                                        selectedEntryIds.size,
+                                    ),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
             // One row for both lists, so a hidden row behaves exactly like a
             // visible one apart from its dimming and menu label.
             val modelRow: @Composable (com.openminis.app.data.model.ModelEntry, Boolean) -> Unit = { entry, showRowDivider ->
@@ -702,7 +796,17 @@ fun ProviderDetailScreen(
                         // model from its detail screen.
                         .then(if (entry.isHidden) Modifier.alpha(0.45f) else Modifier)
                         .combinedClickable(
-                            onClick = { onModelEntryClick(entry.id) },
+                            onClick = {
+                                if (selectionMode) {
+                                    selectedEntryIds = if (entry.id in selectedEntryIds) {
+                                        selectedEntryIds - entry.id
+                                    } else {
+                                        selectedEntryIds + entry.id
+                                    }
+                                } else {
+                                    onModelEntryClick(entry.id)
+                                }
+                            },
                             // [T-android-model-row-hide-action] Long-press now
                             // opens a menu instead of going straight to delete.
                             // Hiding was previously reachable ONLY by opening
@@ -721,7 +825,7 @@ fun ProviderDetailScreen(
                             // It also fills a dead gesture: long-press used to
                             // be null for built-in entries, so they had no
                             // context action at all.
-                            onLongClick = { menuEntryId = entry.id },
+                            onLongClick = { if (!selectionMode) menuEntryId = entry.id },
                         ),
                 ) {
                     // [T-android-model-capability-output-tags]
@@ -735,6 +839,21 @@ fun ProviderDetailScreen(
                     val outputModalities = entry.model.outputModalities.orEmpty()
                     val hasBadge = inputModalities.any { it in modalityIconKeys } ||
                         outputModalities.any { it in modalityOutputIconKeys }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (selectionMode) {
+                        Checkbox(
+                            checked = entry.id in selectedEntryIds,
+                            onCheckedChange = { checked ->
+                                selectedEntryIds = if (checked) {
+                                    selectedEntryIds + entry.id
+                                } else {
+                                    selectedEntryIds - entry.id
+                                }
+                            },
+                            modifier = Modifier.padding(start = 8.dp),
+                        )
+                    }
+                    Box(modifier = Modifier.weight(1f)) {
                     SettingsRow(
                         title = entry.model.displayName,
                         // [T-android-hidden-models-group] No " • Hidden"
@@ -745,7 +864,7 @@ fun ProviderDetailScreen(
                         // clickable that would swallow the long-press. The
                         // wrapping Box owns both gestures.
                         onClick = null,
-                        showChevron = true,
+                        showChevron = !selectionMode,
                         showDivider = showRowDivider,
                         // [T-android-settings-ui-md3] #8 two-line row (name + id)
                         // uses the MD3 double-line height (72dp).
@@ -766,6 +885,8 @@ fun ProviderDetailScreen(
                             }
                         },
                     )
+                    }
+                    }
 
                     // [T-android-model-row-hide-action] Row context menu. Anchored
                     // inside the row's Box so it opens over the entry the user
@@ -943,6 +1064,29 @@ fun ProviderDetailScreen(
                 providerRepository.removeEntry(e.id)
                 AppLogger.info(TAG, "Deleted model entry ${e.id} (${e.model.displayName})")
                 entryToDelete = null
+            },
+        )
+    }
+
+    // [T-android-model-multiselect] Bulk delete confirmation. Same semantics
+    // as single delete (removeEntries); API-listed models may return on
+    // refresh, which the text says — hiding is the permanent declutter.
+    if (showDeleteSelectedDialog) {
+        MinisAlertDialog(
+            onDismissRequest = { showDeleteSelectedDialog = false },
+            title = stringResource(R.string.provider_detail_delete_model),
+            text = stringResource(
+                R.string.provider_detail_delete_selected_confirm,
+                selectedEntryIds.size,
+            ),
+            confirmText = stringResource(R.string.common_delete),
+            isDestructive = true,
+            onConfirm = {
+                providerRepository.removeEntries(selectedEntryIds)
+                AppLogger.info(TAG, "Deleted ${selectedEntryIds.size} model entries")
+                showDeleteSelectedDialog = false
+                selectionMode = false
+                selectedEntryIds = emptySet()
             },
         )
     }
@@ -1231,10 +1375,12 @@ private fun ApiKeyCredentialBlock(
     onSave: () -> Unit,
 ) {
     if (isEditing) {
+        // [T-android-provider-input-sanitize] Multiline: everything pasted
+        // stays visible; saving keeps only the key token.
         SectionTextField(
             value = editValue,
             onValueChange = onEditValueChange,
-            singleLine = true,
+            singleLine = false,
             keyboardOptions = SecretKeyboardOptions,
             visualTransformation = if (keyVisible) {
                 VisualTransformation.None

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="provider_detail_select_models">选择</string>
+    <string name="provider_detail_selected_count">已选 %1$d 个</string>
+    <string name="provider_detail_hide_selected">隐藏所选</string>
+    <string name="provider_detail_delete_selected">删除所选 (%1$d)</string>
+    <string name="provider_detail_delete_selected_confirm">确定删除所选的 %1$d 个模型吗？服务商返回的模型在刷新列表后可能会重新出现；若不想再看到它们，请改用隐藏。</string>
+</resources>
