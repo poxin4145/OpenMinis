@@ -71,4 +71,11 @@ jobs:
 
       - name: Unit tests and lint
         working-directory: src/android
-        run: ./gradlew :app:testGithubDebugUnitTest :app:lintGithubDebug --stacktrace
+        # The Kotlin compiler OOMs at the repo default -Xmx2048m on this
+        # codebase (1M+ lines); the runner has 16 GB, so give Gradle and
+        # the Kotlin daemon real headroom in CI only.
+        run: >-
+          ./gradlew :app:testGithubDebugUnitTest :app:lintGithubDebug
+          -Dorg.gradle.jvmargs="-Xmx6g -Dfile.encoding=UTF-8"
+          -Pkotlin.daemon.jvmargs=-Xmx4g
+          --stacktrace
