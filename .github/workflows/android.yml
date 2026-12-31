@@ -71,4 +71,4 @@ jobs:
 
       - name: Unit tests and lint
         working-directory: src/android
-        run: ./gradlew :app:testDebugUnitTest :app:lintDebug --stacktrace
+        run: ./gradlew :app:testGithubDebugUnitTest :app:lintGithubDebug --stacktrace
