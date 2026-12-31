@@ -47,4 +47,22 @@ object GitHubStore {
         prefs(context).edit().remove(KEY_TOKEN).remove(KEY_LOGIN).apply()
         _version.value += 1
     }
+
+    // ── OAuth Client ID ────────────────────────────────────────────────
+    // Not a secret (it identifies the user's own OAuth App), so it lives
+    // in plain prefs and survives disconnect: signing in again only
+    // needs the device-code authorization, not re-creating the app.
+
+    private const val PLAIN_FILE = "github_prefs"
+    private const val KEY_CLIENT_ID = "oauth_client_id"
+
+    private fun plainPrefs(context: Context) =
+        context.applicationContext.getSharedPreferences(PLAIN_FILE, Context.MODE_PRIVATE)
+
+    fun clientId(context: Context): String? =
+        plainPrefs(context).getString(KEY_CLIENT_ID, null)?.takeIf { it.isNotBlank() }
+
+    fun saveClientId(context: Context, clientId: String) {
+        plainPrefs(context).edit().putString(KEY_CLIENT_ID, clientId.trim()).apply()
+    }
 }

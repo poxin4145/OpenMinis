@@ -3145,6 +3145,16 @@
     <string name="github_create_token">Create a token on GitHub</string>
     <string name="github_connected_ok">Connected as %1$s.</string>
     <string name="github_verify_failed">Could not verify the token: %1$s</string>
+    <string name="github_oauth_label">Sign in with GitHub</string>
+    <string name="github_oauth_help">Sign in directly instead of pasting a token. One-time setup: create your own OAuth App on GitHub (Developer settings &gt; OAuth Apps &gt; New OAuth App; any name, Homepage URL and Authorization callback URL, e.g. http://localhost), then in the app settings tick Enable Device Flow and copy its Client ID here. Sign-in requests the broadest scopes GitHub offers an OAuth App: repo, workflow, read:org, gist, user.</string>
+    <string name="github_oauth_client_id_placeholder">OAuth App Client ID (Iv1.… / Ov23…)</string>
+    <string name="github_oauth_create_app">Create an OAuth App on GitHub</string>
+    <string name="github_oauth_sign_in">Sign in with GitHub</string>
+    <string name="github_oauth_waiting">Enter this code on GitHub, then approve. Waiting for authorization…</string>
+    <string name="github_oauth_open_github">Open GitHub to enter the code</string>
+    <string name="github_oauth_cancel">Cancel sign-in</string>
+    <string name="github_oauth_failed">GitHub sign-in failed: %1$s</string>
+    <string name="github_pat_label">Or connect with a token</string>
     <!-- SSH direct connection -->
     <string name="ssh_title">SSH Servers</string>
     <string name="ssh_subtitle">Run commands and transfer files on your servers</string>

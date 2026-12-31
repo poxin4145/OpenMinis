@@ -28,6 +28,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.openminis.app.R
 import com.openminis.app.github.GitHubApi
+import com.openminis.app.github.GitHubOAuth
 import com.openminis.app.github.GitHubStore
 import com.openminis.app.ui.components.MinisButton
 import com.openminis.app.ui.components.MinisOutlinedButton
@@ -36,7 +37,9 @@ import com.openminis.app.ui.components.SectionTextField
 import com.openminis.app.ui.components.SecretKeyboardOptions
 import com.openminis.app.ui.components.openExternalUrl
 import com.openminis.app.ui.util.bringIntoViewOnFocus
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -60,6 +63,10 @@ fun GitHubSettingsScreen(onBack: () -> Unit) {
     var statusMessage by remember { mutableStateOf<String?>(null) }
     var statusIsError by remember { mutableStateOf(false) }
     var showDisconnectConfirm by remember { mutableStateOf(false) }
+    var clientIdInput by remember { mutableStateOf("") }
+    var oauthUserCode by remember { mutableStateOf<String?>(null) }
+    var oauthVerificationUri by remember { mutableStateOf<String?>(null) }
+    var oauthJob by remember { mutableStateOf<Job?>(null) }
 
     // Encrypted prefs do disk + crypto work on first open: keep off main.
     LaunchedEffect(version) {
@@ -68,10 +75,14 @@ fun GitHubSettingsScreen(onBack: () -> Unit) {
         }
         connectedLogin = login
         hasToken = configured
+        if (clientIdInput.isEmpty()) {
+            clientIdInput = withContext(Dispatchers.IO) { GitHubStore.clientId(context) } ?: ""
+        }
     }
 
     val connectedOkTemplate = stringResource(R.string.github_connected_ok)
     val verifyFailedTemplate = stringResource(R.string.github_verify_failed)
+    val oauthFailedTemplate = stringResource(R.string.github_oauth_failed)
 
     SettingsScaffold(title = stringResource(R.string.github_title), onBack = onBack) {
         SettingsSection(
@@ -91,7 +102,103 @@ fun GitHubSettingsScreen(onBack: () -> Unit) {
             )
         }
 
-        SettingsSection(header = stringResource(R.string.github_token_label)) {
+
+        SettingsSection(
+            header = stringResource(R.string.github_oauth_label),
+            footer = stringResource(R.string.github_oauth_help),
+        ) {
+            SettingsCardBlock {
+                Column {
+                    SectionTextField(
+                        value = clientIdInput,
+                        onValueChange = { clientIdInput = it },
+                        placeholder = stringResource(R.string.github_oauth_client_id_placeholder),
+                        modifier = Modifier.fillMaxWidth(),
+                        fieldModifier = Modifier.bringIntoViewOnFocus(),
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    if (oauthUserCode == null) {
+                        MinisButton(
+                            onClick = {
+                                val clientId = clientIdInput.trim()
+                                if (clientId.isEmpty() || busy) return@MinisButton
+                                busy = true
+                                statusMessage = null
+                                oauthJob = scope.launch {
+                                    try {
+                                        withContext(Dispatchers.IO) {
+                                            GitHubStore.saveClientId(context, clientId)
+                                        }
+                                        val device = GitHubOAuth.requestDeviceCode(clientId)
+                                        oauthUserCode = device.userCode
+                                        oauthVerificationUri = device.verificationUri
+                                        val token = GitHubOAuth.pollForToken(clientId, device)
+                                        val login = GitHubApi.verifyToken(context, token)
+                                        withContext(Dispatchers.IO) {
+                                            GitHubStore.save(context, token, login)
+                                        }
+                                        statusIsError = false
+                                        statusMessage = connectedOkTemplate.format(login)
+                                    } catch (e: CancellationException) {
+                                        throw e
+                                    } catch (e: Exception) {
+                                        statusIsError = true
+                                        statusMessage = oauthFailedTemplate.format(
+                                            e.message ?: e.javaClass.simpleName,
+                                        )
+                                    } finally {
+                                        oauthUserCode = null
+                                        oauthVerificationUri = null
+                                        oauthJob = null
+                                        busy = false
+                                    }
+                                }
+                            },
+                            enabled = clientIdInput.isNotBlank() && !busy,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(stringResource(R.string.github_oauth_sign_in))
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        MinisOutlinedButton(
+                            onClick = { openExternalUrl(context, GitHubOAuth.CREATE_APP_URL) },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(stringResource(R.string.github_oauth_create_app))
+                        }
+                    } else {
+                        Text(
+                            oauthUserCode!!,
+                            style = MaterialTheme.typography.headlineMedium,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            stringResource(R.string.github_oauth_waiting),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        MinisButton(
+                            onClick = {
+                                oauthVerificationUri?.let { openExternalUrl(context, it) }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(stringResource(R.string.github_oauth_open_github))
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        MinisTextButton(
+                            onClick = { oauthJob?.cancel() },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(stringResource(R.string.github_oauth_cancel))
+                        }
+                    }
+                }
+            }
+        }
+
+        SettingsSection(header = stringResource(R.string.github_pat_label)) {
             SettingsCardBlock {
                 Column {
                     SectionTextField(

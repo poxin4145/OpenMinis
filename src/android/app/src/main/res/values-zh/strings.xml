@@ -2937,6 +2937,16 @@
     <string name="github_create_token">去 GitHub 创建 Token</string>
     <string name="github_connected_ok">已连接账号 %1$s。</string>
     <string name="github_verify_failed">Token 验证失败：%1$s</string>
+    <string name="github_oauth_label">使用 GitHub 登录</string>
+    <string name="github_oauth_help">直接登录授权，不用粘贴 Token。首次需一次性设置：在 GitHub 创建你自己的 OAuth App（Developer settings &gt; OAuth Apps &gt; New OAuth App，名称、Homepage URL、Authorization callback URL 任意填写，如 http://localhost），然后在应用设置里勾选 Enable Device Flow，把它的 Client ID 复制到这里。登录会申请 GitHub 给 OAuth App 的最大权限范围：repo、workflow、read:org、gist、user。</string>
+    <string name="github_oauth_client_id_placeholder">OAuth App 的 Client ID（Iv1.… / Ov23…）</string>
+    <string name="github_oauth_create_app">去 GitHub 创建 OAuth App</string>
+    <string name="github_oauth_sign_in">使用 GitHub 登录</string>
+    <string name="github_oauth_waiting">在 GitHub 页面输入这个验证码并批准授权，正在等待…</string>
+    <string name="github_oauth_open_github">打开 GitHub 输入验证码</string>
+    <string name="github_oauth_cancel">取消登录</string>
+    <string name="github_oauth_failed">GitHub 登录失败：%1$s</string>
+    <string name="github_pat_label">或使用 Token 连接</string>
     <!-- SSH 直连 -->
     <string name="ssh_title">SSH 服务器</string>
     <string name="ssh_subtitle">在你的服务器上执行命令、传输文件</string>
