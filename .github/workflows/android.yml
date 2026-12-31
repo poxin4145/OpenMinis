@@ -26,9 +26,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  unit-tests-and-lint:
+  build-apk:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
@@ -69,66 +69,10 @@ jobs:
           mkdir -p src/android/app/libs
           cp deps/build/rclone/rclone.aar src/android/app/libs/rclone.aar
 
+      # No unit tests / lint in CI (owner's choice): build the APK only.
       # The Kotlin compiler OOMs at the repo default -Xmx2048m on this
-      # codebase (1M+ lines); the runner has 16 GB, so give Gradle and
-      # the Kotlin daemon real headroom in CI only.
-      # iOS parity tests were removed with the iOS app. The full suite
-      # still has source-scanning tests and tests that hang on a
-      # headless runner, so gate on the areas this branch changes and
-      # run the full suite advisory with a step timeout.
-      - name: Unit tests (changed areas)
-        working-directory: src/android
-        run: >-
-          ./gradlew :app:testGithubDebugUnitTest
-          --tests '*ModelListReconcileTest*'
-          --tests '*ModelListRefreshTest*'
-          --tests '*GitHubApiTest*'
-          --tests '*SshSafetyTest*'
-          --tests '*BackupSecretsDefaultsTest*'
-          --tests '*BackupThinkingLevelRestoreTest*'
-          --tests '*ConfigPathSplitTest*'
-          --tests '*ContextOverflowRejectionParityTest*'
-          --tests '*NetworkClientsTest*'
-          --tests '*ConfigCoverageBindingTest*'
-          --tests '*InternalBridgeFilterTest*'
-          --tests '*ToolDurationPersistTest*'
-          --tests '*ScheduledResumeNudgeTest*'
-          --tests '*MinisManualPromptParityTest*'
-          --tests '*NewChatGroupMenuParityTest*'
-          --tests '*ConfigConfirmStringsTest*'
-          --tests '*KatexOptionsTest*'
-          --tests '*ToolTitleReminderTest*'
-          --tests '*UserMessageTimeTest*'
-          --tests '*SubagentQueueAlignIosWindowsTest*'
-          --tests '*UserAskCoreTest*'
-          --tests '*ChatCompletionsToolPairingTest*'
-          --tests '*SubAgentTerminationTest*'
-          -Dorg.gradle.jvmargs="-Xmx6g -Dfile.encoding=UTF-8"
-          -Pkotlin.daemon.jvmargs=-Xmx4g
-          --stacktrace
-
-      - name: Full unit tests (advisory)
-        continue-on-error: true
-        timeout-minutes: 25
-        working-directory: src/android
-        run: >-
-          ./gradlew :app:testGithubDebugUnitTest
-          -Dorg.gradle.jvmargs="-Xmx6g -Dfile.encoding=UTF-8"
-          -Pkotlin.daemon.jvmargs=-Xmx4g
-          --stacktrace
-
-      # Lint detectors currently crash against this Kotlin version's
-      # analysis API (see lint disables in app/build.gradle.kts), so
-      # lint is advisory until the toolchain aligns; tests gate the APK.
-      - name: Lint (advisory)
-        continue-on-error: true
-        working-directory: src/android
-        run: >-
-          ./gradlew :app:lintGithubDebug
-          -Dorg.gradle.jvmargs="-Xmx6g -Dfile.encoding=UTF-8"
-          -Pkotlin.daemon.jvmargs=-Xmx4g
-          --stacktrace
-
+      # codebase (1M+ lines); the runner has 16 GB, so the Build APK step
+      # gives Gradle and the Kotlin daemon real headroom.
       # Installable APK for sideloading. Without the maintainer keystore
       # env vars the release build falls back to debug signing, which is
       # fine for personal installs (updates must keep the same signing).
