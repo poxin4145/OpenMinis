@@ -476,7 +476,7 @@ fun SshServerDetailScreen(
 }
 
 @Composable
-internal fun FieldLabel(text: String) {
+private fun FieldLabel(text: String) {
     Text(
         text,
         style = MaterialTheme.typography.labelMedium,
