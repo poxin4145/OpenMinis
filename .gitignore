@@ -79,3 +79,6 @@ src/android/app/src/main/jniLibs/arm64-v8a/*.so
 # rclone.aar is a build artifact of deps/build_rclone_android.sh (~15MB),
 src/android/app/libs/rclone.aar
 
+
+# Kotlin daemon / incremental compile state
+.kotlin/
