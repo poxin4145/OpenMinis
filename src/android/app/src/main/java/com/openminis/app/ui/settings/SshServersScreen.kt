@@ -55,6 +55,7 @@ import kotlinx.coroutines.withContext
 fun SshServersScreen(
     onBack: () -> Unit,
     onServerClick: (String) -> Unit,
+    onFreestyleClick: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val version by SshServerStore.version.collectAsState()
@@ -98,6 +99,13 @@ fun SshServersScreen(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(stringResource(R.string.ssh_add_server))
+                }
+                Spacer(Modifier.height(12.dp))
+                MinisOutlinedButton(
+                    onClick = onFreestyleClick,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(stringResource(R.string.freestyle_connect_entry))
                 }
             }
         }
@@ -468,7 +476,7 @@ fun SshServerDetailScreen(
 }
 
 @Composable
-private fun FieldLabel(text: String) {
+internal fun FieldLabel(text: String) {
     Text(
         text,
         style = MaterialTheme.typography.labelMedium,

@@ -200,6 +200,7 @@ object Routes {
     const val GITHUB = "github"
     /** Settings > SSH Servers (direct SSH/SFTP to saved servers). */
     const val SSH_SERVERS = "ssh_servers"
+    const val SSH_FREESTYLE = "ssh_freestyle"
     const val SSH_SERVER_DETAIL = "ssh_server/{serverId}"
     fun sshServerDetail(serverId: String) = "ssh_server/$serverId"
     /** [T-soul-md] SOUL.md editor. */
@@ -1525,6 +1526,12 @@ fun AppNavigation(
                 onServerClick = { serverId ->
                     navController.safeNavigate(Routes.sshServerDetail(serverId))
                 },
+                onFreestyleClick = { navController.safeNavigate(Routes.SSH_FREESTYLE) },
+            )
+        }
+        composable(Routes.SSH_FREESTYLE) {
+            com.openminis.app.ui.settings.FreestyleConnectScreen(
+                onBack = { navController.safePopBackStack() },
             )
         }
         composable(

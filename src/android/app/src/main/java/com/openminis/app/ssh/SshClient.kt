@@ -8,6 +8,7 @@ import com.jcraft.jsch.HostKeyRepository
 import com.jcraft.jsch.JSch
 import com.jcraft.jsch.JSchException
 import com.jcraft.jsch.Session
+import com.jcraft.jsch.UIKeyboardInteractive
 import com.jcraft.jsch.UserInfo
 import com.openminis.app.logging.AppLogger
 import kotlinx.coroutines.Dispatchers
@@ -280,7 +281,13 @@ object SshClient {
 
         val session = jsch.getSession(profile.username, profile.host, profile.port)
         if (profile.authType == SshAuthType.PASSWORD) {
-            session.setPassword(SshServerStore.password(context, profile.id))
+            val password = SshServerStore.password(context, profile.id)
+            session.setPassword(password)
+            // Some gateways (e.g. Freestyle's SSH proxy) ask for the
+            // credential via keyboard-interactive instead of the plain
+            // password method; answer a single prompt with the saved
+            // password so those servers connect too.
+            session.setUserInfo(PasswordUserInfo(password))
         }
         session.setConfig("StrictHostKeyChecking", "yes")
         session.setConfig("PreferredAuthentications", "publickey,password,keyboard-interactive")
@@ -308,6 +315,37 @@ object SshClient {
             )
         }
         return session
+    }
+
+    /**
+     * Answers for a keyboard-interactive challenge: only a single
+     * prompt is answered, with the saved password (the shape password
+     * gateways use). Multi-prompt challenges (2FA etc.) are refused
+     * rather than guessed at. Pure, unit-tested.
+     */
+    internal fun keyboardInteractiveAnswers(password: String?, promptCount: Int): Array<String>? =
+        if (password.isNullOrEmpty() || promptCount != 1) null else arrayOf(password)
+
+    /**
+     * Non-interactive [UserInfo]: supplies the saved password to the
+     * password and keyboard-interactive methods. Host-key trust is
+     * decided by the repository above, so yes/no prompts (which JSch
+     * would use for unknown host keys) are always refused here.
+     */
+    private class PasswordUserInfo(private val password: String?) : UserInfo, UIKeyboardInteractive {
+        override fun getPassword(): String? = password
+        override fun promptPassword(message: String?): Boolean = !password.isNullOrEmpty()
+        override fun getPassphrase(): String? = null
+        override fun promptPassphrase(message: String?): Boolean = false
+        override fun promptYesNo(message: String?): Boolean = false
+        override fun showMessage(message: String?) = Unit
+        override fun promptKeyboardInteractive(
+            destination: String?,
+            name: String?,
+            instruction: String?,
+            prompt: Array<String>?,
+            echo: BooleanArray?,
+        ): Array<String>? = keyboardInteractiveAnswers(password, prompt?.size ?: 0)
     }
 
     /** Read a stream fully (so the channel never blocks) but keep only a cap. */

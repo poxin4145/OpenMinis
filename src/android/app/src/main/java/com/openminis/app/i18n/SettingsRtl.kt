@@ -79,6 +79,7 @@ object SettingsRtl {
         Routes.MCP,
         Routes.GITHUB,
         Routes.SSH_SERVERS,
+        Routes.SSH_FREESTYLE,
         Routes.PERMISSIONS,
         Routes.SHIZUKU,
         Routes.SYSTEM_PERMISSIONS,

@@ -3177,4 +3177,30 @@
     <string name="ssh_delete_confirm_body">The server profile and its saved credentials will be deleted from this device.</string>
     <string name="ssh_help">Credentials are stored encrypted on this device and are never sent to the model. Running commands asks for your confirmation first, and dangerous commands always prompt (Settings > Permissions). RSA/ECDSA keys work everywhere; Ed25519 keys need a recent Android version.</string>
     <string name="ssh_required_fields">Name, host and username are required.</string>
+    <!-- Freestyle one-tap SSH connection -->
+    <string name="freestyle_connect_entry">Connect a Freestyle VM</string>
+    <string name="freestyle_title">Freestyle VM</string>
+    <string name="freestyle_help">On a computer, run `npx freestyle@latest login`, then `npx freestyle@latest tokens create` to get an account API key for the team that owns the VM. The key is used once to create a scoped SSH token for this VM and is not stored in the app.</string>
+    <string name="freestyle_api_key_label">Freestyle API key</string>
+    <string name="freestyle_api_key_placeholder">Paste the API key (a whole config line works too)</string>
+    <string name="freestyle_vm_label">VM</string>
+    <string name="freestyle_vm_placeholder">vm-… or paste the whole `npx freestyle@latest vm ssh …` command</string>
+    <string name="freestyle_name_placeholder">Optional — defaults to Freestyle plus the VM id suffix</string>
+    <string name="freestyle_linux_user_label">Linux user</string>
+    <string name="freestyle_user_default">Default user</string>
+    <string name="freestyle_user_root">root</string>
+    <string name="freestyle_user_custom">Custom user</string>
+    <string name="freestyle_user_custom_placeholder">e.g. developer</string>
+    <string name="freestyle_connect_button">Connect</string>
+    <string name="freestyle_connecting">Connecting…</string>
+    <string name="freestyle_required">API key and VM are required.</string>
+    <string name="freestyle_success_new">Connected. Saved as SSH server “%1$s” — open it in the list to test the connection.</string>
+    <string name="freestyle_success_updated">Connected. Updated the existing SSH server “%1$s” with a fresh token.</string>
+    <string name="freestyle_vm_state">VM state: %1$s.</string>
+    <string name="freestyle_error_verify">Could not verify the VM: %1$s</string>
+    <string name="freestyle_error_identity">Could not create a Freestyle identity: %1$s</string>
+    <string name="freestyle_error_grant">Could not grant the identity access to this VM: %1$s</string>
+    <string name="freestyle_error_token">Could not create an SSH token: %1$s</string>
+    <string name="freestyle_error_save">The token was created but saving the SSH server failed: %1$s</string>
+    <string name="freestyle_after_help">This creates a dedicated Freestyle identity for this app and saves its token encrypted as the SSH password (host beta-ssh.freestyle.sh). Connecting again for the same VM and user refreshes the token instead of adding a duplicate. To revoke access later, delete the identity in Freestyle or delete the SSH server here.</string>
 </resources>

@@ -2969,4 +2969,30 @@
     <string name="ssh_delete_confirm_body">服务器档案和已保存的凭据将从本机删除。</string>
     <string name="ssh_help">凭据加密保存在本机，绝不会发送给模型。执行命令会先请你确认，危险命令每次都会提示（设置 > 权限）。RSA/ECDSA 密钥通用；Ed25519 密钥需要较新的 Android 版本。</string>
     <string name="ssh_required_fields">名称、主机和用户名不能为空。</string>
+    <!-- Freestyle 一键连接 -->
+    <string name="freestyle_connect_entry">连接 Freestyle VM</string>
+    <string name="freestyle_title">Freestyle VM</string>
+    <string name="freestyle_help">在电脑上先运行 `npx freestyle@latest login` 登录，再运行 `npx freestyle@latest tokens create`，拿到这台 VM 所属 team 的账号 API key。API key 只用一次，用来给这台 VM 创建专属 SSH token，不会保存在 App 里。</string>
+    <string name="freestyle_api_key_label">Freestyle API key</string>
+    <string name="freestyle_api_key_placeholder">粘贴 API key（整段配置也可以）</string>
+    <string name="freestyle_vm_label">VM</string>
+    <string name="freestyle_vm_placeholder">vm-…，或直接粘贴整条 `npx freestyle@latest vm ssh …` 命令</string>
+    <string name="freestyle_name_placeholder">可选，留空默认为 Freestyle + VM id 后缀</string>
+    <string name="freestyle_linux_user_label">Linux 用户</string>
+    <string name="freestyle_user_default">默认用户</string>
+    <string name="freestyle_user_root">root</string>
+    <string name="freestyle_user_custom">自定义用户</string>
+    <string name="freestyle_user_custom_placeholder">例如 developer</string>
+    <string name="freestyle_connect_button">连接</string>
+    <string name="freestyle_connecting">连接中…</string>
+    <string name="freestyle_required">API key 和 VM 不能为空。</string>
+    <string name="freestyle_success_new">连接成功，已保存为 SSH 服务器「%1$s」，回到列表打开它可以测试连接。</string>
+    <string name="freestyle_success_updated">连接成功，已用新 token 更新已有的 SSH 服务器「%1$s」。</string>
+    <string name="freestyle_vm_state">VM 状态：%1$s。</string>
+    <string name="freestyle_error_verify">验证 VM 失败：%1$s</string>
+    <string name="freestyle_error_identity">创建 Freestyle identity 失败：%1$s</string>
+    <string name="freestyle_error_grant">给 identity 授权这台 VM 失败：%1$s</string>
+    <string name="freestyle_error_token">创建 SSH token 失败：%1$s</string>
+    <string name="freestyle_error_save">token 已创建，但保存 SSH 服务器失败：%1$s</string>
+    <string name="freestyle_after_help">这会为本 App 创建一个专属 Freestyle identity，并把它的 token 加密保存为 SSH 密码（主机 beta-ssh.freestyle.sh）。同一台 VM、同一用户再次连接会刷新 token，不会重复添加。以后想撤销访问，在 Freestyle 里删除该 identity，或在这里删除这台 SSH 服务器。</string>
 </resources>
