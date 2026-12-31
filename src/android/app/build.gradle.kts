@@ -281,6 +281,13 @@ android {
         // a fixed detector (tracked at issuetracker.google.com/388538014).
         checkReleaseBuilds = false
         disable += "NonNullableMutableLiveData"
+        // The Compose runtime lint detectors crash with
+        // IncompatibleClassChangeError against this Kotlin version's
+        // analysis API (KaSimpleVariableAccessCall class vs interface),
+        // failing lintAnalyze* before any findings are reported.
+        // Disable just those two detectors until Compose/Kotlin align.
+        disable += "FrequentlyChangingValue"
+        disable += "RememberInComposition"
     }
 }
 
