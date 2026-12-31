@@ -12,7 +12,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 /**
  * [T-port-backup-secrets-defaults] `secrets.json` is written with `v` and
@@ -27,53 +26,7 @@ import java.io.File
  */
 class BackupSecretsDefaultsTest {
 
-    private val repoRoot: File by lazy {
-        var dir: File? = ProductionSources.mainRoot()
-        while (dir != null && !File(dir, "src/ios").isDirectory) dir = dir.parentFile
-        requireNotNull(dir) { "repo root with src/ios not found" }
-    }
-
-    /**
-     * Non-optional stored properties of `struct <name>` in iOS
-     * BackupSecrets.swift - the keys a synthesized decoder requires.
-     * Only the struct's own members are read (nested structs are skipped).
-     */
-    private fun iosRequiredKeys(structName: String): List<String> {
-        val src = File(repoRoot, "src/ios/Agent/Backup/BackupSecrets.swift").readText()
-        val start = src.indexOf("struct $structName: Codable {")
-        require(start >= 0) { "struct $structName not found" }
-        var depth = 0
-        var i = src.indexOf('{', start)
-        val bodyStart = i
-        while (i < src.length) {
-            when (src[i]) {
-                '{' -> depth++
-                '}' -> { depth--; if (depth == 0) break }
-            }
-            i++
-        }
-        // Keep only depth-1 text, so nested struct bodies / init bodies drop out.
-        val body = StringBuilder()
-        depth = 0
-        for (c in src.substring(bodyStart + 1, i)) {
-            if (c == '}') depth--
-            if (depth == 0) body.append(c)
-            if (c == '{') depth++
-        }
-        val prop = Regex("""^\s+(?:let|var) (\w+): ([^=/\n]+?)\s*(?:=.*)?(?://.*)?$""")
-        return body.lines()
-            .filter { !it.contains("{") } // computed properties
-            .mapNotNull { prop.find(it) }
-            .filter { !it.groupValues[2].trim().endsWith("?") }
-            .map { it.groupValues[1] }
-    }
-
     private fun parse(text: String): JsonObject = Json.parseToJsonElement(text).jsonObject
-
-    @Test
-    fun `the iOS struct still has the four required sections this test relies on`() {
-        assertEquals(listOf("v", "providers", "envVars", "mcpOAuth"), iosRequiredKeys("BackupSecrets"))
-    }
 
     @Test
     fun `an env-only package writes v and every empty section`() {
@@ -81,7 +34,7 @@ class BackupSecretsDefaultsTest {
             BackupSecrets(envVars = listOf(BackupSecrets.EnvVarSecret("ZZ_ON", "dmFsdWU="))),
         )
         val obj = parse(text)
-        for (key in iosRequiredKeys("BackupSecrets")) assertTrue("$key missing in $text", key in obj)
+        for (key in listOf("v", "providers", "envVars", "mcpOAuth")) assertTrue("$key missing in $text", key in obj)
         assertEquals(1, obj["v"]!!.jsonPrimitive.int)
         assertEquals(JsonArray(emptyList()), obj["providers"])
         assertEquals(JsonArray(emptyList()), obj["mcpOAuth"])
@@ -99,22 +52,20 @@ class BackupSecretsDefaultsTest {
             ),
         )
         val obj = parse(text)
-        for (key in iosRequiredKeys("BackupSecrets")) assertTrue("$key missing in $text", key in obj)
+        for (key in listOf("v", "providers", "envVars", "mcpOAuth")) assertTrue("$key missing in $text", key in obj)
         // Absent optional credentials stay absent (iOS omits them too), not "null".
         assertFalse(text, text.contains("null"))
         val provider = obj["providers"]!!.jsonArray[0].jsonObject
-        for (key in iosRequiredKeys("ProviderSecret")) assertTrue("$key missing in $provider", key in provider)
         assertEquals(setOf("instanceId", "label", "providerType", "apiKey"), provider.keys)
         val mcp = obj["mcpOAuth"]!!.jsonArray[0].jsonObject
-        for (key in iosRequiredKeys("MCPOAuthSecret")) assertTrue("$key missing in $mcp", key in mcp)
         assertEquals(setOf("serverId", "token"), mcp.keys)
     }
 
     @Test
-    fun `the env var entry carries every key iOS requires`() {
+    fun `the env var entry carries exactly name and value`() {
         val obj = parse(BackupFormat.encodeSecrets(BackupSecrets(envVars = listOf(BackupSecrets.EnvVarSecret("K", "dg==")))))
         val entry = obj["envVars"]!!.jsonArray[0].jsonObject
-        assertEquals(iosRequiredKeys("EnvVarSecret").toSet(), entry.keys)
+        assertEquals(setOf("name", "value"), entry.keys)
     }
 
     @Test

@@ -88,12 +88,6 @@ class ToolDurationPersistTest {
         assertEquals(3000L, reload(ios.replace("9.4217", "3"))["toolu_01"])
     }
 
-    @Test fun `the wire matches iOS's declaration`() {
-        val ios = com.openminis.app.IosSources.declaring("struct ToolSnapshot: ")
-        assertTrue(ios.contains("let duration: TimeInterval?  // Execution duration in seconds"))
-        assertEquals("duration", ToolDurationWire.KEY)
-    }
-
     @Test fun `ChatViewModel persists the measured time and restores it onto the block`() {
         val vm = ProductionSources.read("ui/chat/ChatViewModel.kt")
         assertTrue(vm.contains("persistToolResultMessage(resultParts, blockMeta.mapValues { it.value.durationMs })"))

@@ -18,7 +18,6 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import java.io.File
 
 /**
  * [FEAT-261113-06] The session icon catalog, who chose an icon
@@ -61,30 +60,6 @@ class SessionCategoryCatalogTest {
             SessionCategoryCatalog.keys,
         )
         assertEquals("the CLI accepts exactly the catalog", SessionCategoryCatalog.keys, SessionsUpdateRules.ICON_NAMES)
-    }
-
-    /** The iOS file the catalog was ported from, or null outside the repository. */
-    private fun iosCatalog(): String? {
-        var dir: File? = File("").absoluteFile
-        while (dir != null) {
-            val f = File(dir, "src/ios/Agent/Chat/ChatStoreModels.swift")
-            if (f.isFile) return f.readText().substringAfter("enum SessionCategoryCatalog {").substringBefore("// END SessionCategoryCatalog")
-            dir = dir.parentFile
-        }
-        return null
-    }
-
-    @Test
-    fun `keys, labels, definitions and distinctions are the iOS ones word for word`() {
-        val ios = iosCatalog() ?: error("src/ios/Agent/Chat/ChatStoreModels.swift not found")
-        val entries = Regex("""\.init\(key: "([^"]+)", label: "([^"]+)", definition: "([^"]+)"\)""").findAll(ios)
-            .map { SessionCategoryCatalog.Entry(it.groupValues[1], it.groupValues[2], it.groupValues[3]) }.toList()
-        assertEquals(entries, SessionCategoryCatalog.entries)
-        val distinctions = ios.substringAfter("static let distinctions: [String] = [").substringBefore("\n    ]")
-            .lines().map { it.trim() }.filter { it.startsWith("\"") }
-            .map { it.removeSuffix(",").removeSurrounding("\"").replace("\\\"", "\"") }
-        assertEquals(7, distinctions.size)
-        assertEquals(distinctions, SessionCategoryCatalog.distinctions)
     }
 
     @Test

@@ -91,11 +91,8 @@ class KatexOptionsTest {
     }
 
     @Test
-    fun `the page loads the shared options, the same file as iOS`() {
-        val ios = listOf(File("../../ios/Resources/KaTeX/katex-options.js"), File("../ios/Resources/KaTeX/katex-options.js"))
-            .firstOrNull { it.isFile }
-        assumeTrue("iOS sources not in this checkout", ios != null)
-        assertEquals(ios!!.readText(), File(assets, "katex-options.js").readText())
+    fun `the page loads the shared options`() {
+        assertTrue(File(assets, "katex-options.js").isFile)
         val html = File(assets, "katex-render.html").readText()
         assertTrue(html.contains("<script src=\"katex-options.js\"></script>"))
         assertTrue(html.contains("katex.renderToString(latex, minisKatex.options(displayMode))"))

@@ -5,7 +5,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 /**
  * [T-tool-title-reminder] The soft note for a missing tool_title: text,
@@ -70,17 +69,4 @@ class ToolTitleReminderTest {
         assertEquals("out", ToolTitleReminder.stripForDisplay(with))
     }
 
-    /** Same text and marker as iOS, so a synced session is recognised on both. */
-    @Test fun textMatchesIOS() {
-        val ios = File("../../ios/Agent/Chat/AIChatViewModel+ConcurrentTools.swift")
-        if (!ios.exists()) return
-        val src = ios.readText()
-        assertTrue(src.contains("static let marker = \"${ToolTitleReminder.MARKER}\""))
-        val iosText = Regex("static let text = \"(.*)\"").find(src)!!.groupValues[1]
-            .replace("\\(marker)", ToolTitleReminder.MARKER)
-        assertEquals(iosText, ToolTitleReminder.TEXT)
-        val iosWrongKey = Regex("static let wrongKeyText = \"(.*)\"").find(src)!!.groupValues[1]
-            .replace("\\(marker)", ToolTitleReminder.MARKER)
-        assertEquals(iosWrongKey, ToolTitleReminder.WRONG_KEY_TEXT)
-    }
 }

@@ -4,7 +4,6 @@ import com.openminis.app.ProductionSources
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 /**
  * [FEAT-261103-02] The system prompt line that discloses /var/minis/docs is
@@ -23,12 +22,6 @@ class MinisManualPromptParityTest {
             "unclear tool error — search it before guessing: rg -il '<keyword>' /var/minis/docs ; " +
             "errors: rg -F '<text>' /var/minis/docs/errors"
 
-    private val repo: File by lazy {
-        var dir: File? = ProductionSources.mainRoot()
-        while (dir != null && !File(dir, "src/shared").isDirectory) dir = dir.parentFile
-        dir ?: error("repository root not found")
-    }
-
     @Test
     fun `android carries the golden line`() {
         assertEquals(GOLDEN, MinisManual.PROMPT_LINE)
@@ -43,22 +36,4 @@ class MinisManualPromptParityTest {
         assertEquals("\${com.openminis.app.sandbox.MinisManual.PROMPT_LINE}", next)
     }
 
-    @Test
-    fun `ios and windows say the same thing once they mention the manual`() {
-        val sources = mapOf(
-            "iOS" to listOf(File(repo, "src/ios/Agent/Chat/AIChatViewModel+SystemPrompt.swift")),
-            "Windows" to listOf(File(repo, "src/windows/crates/minis-agent/src/chat/prompt.rs")),
-        )
-        for ((platform, files) in sources) {
-            val text = files.filter { it.isFile }.joinToString("\n") { it.readText() }
-            if (!text.contains("Minis manual:")) {
-                println("$platform prompt does not mention the Minis manual yet; skipped")
-                continue
-            }
-            assertTrue(
-                "$platform prompt mentions the Minis manual but not with the shared line verbatim",
-                text.contains(GOLDEN),
-            )
-        }
-    }
 }

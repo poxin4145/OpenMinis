@@ -72,11 +72,10 @@ jobs:
       # The Kotlin compiler OOMs at the repo default -Xmx2048m on this
       # codebase (1M+ lines); the runner has 16 GB, so give Gradle and
       # the Kotlin daemon real headroom in CI only.
-      # The full suite contains iOS-parity tests that read src/ios
-      # (removed on this branch) and source-scanning tests, plus tests
-      # that hang on a headless runner; it cannot pass as-is here.
-      # Gate on the tests for the areas this branch changes, and run
-      # the full suite advisory with a step timeout.
+      # iOS parity tests were removed with the iOS app. The full suite
+      # still has source-scanning tests and tests that hang on a
+      # headless runner, so gate on the areas this branch changes and
+      # run the full suite advisory with a step timeout.
       - name: Unit tests (changed areas)
         working-directory: src/android
         run: >-
@@ -85,6 +84,25 @@ jobs:
           --tests '*ModelListRefreshTest*'
           --tests '*GitHubApiTest*'
           --tests '*SshSafetyTest*'
+          --tests '*BackupSecretsDefaultsTest*'
+          --tests '*BackupThinkingLevelRestoreTest*'
+          --tests '*ConfigPathSplitTest*'
+          --tests '*ContextOverflowRejectionParityTest*'
+          --tests '*NetworkClientsTest*'
+          --tests '*ConfigCoverageBindingTest*'
+          --tests '*InternalBridgeFilterTest*'
+          --tests '*ToolDurationPersistTest*'
+          --tests '*ScheduledResumeNudgeTest*'
+          --tests '*MinisManualPromptParityTest*'
+          --tests '*NewChatGroupMenuParityTest*'
+          --tests '*ConfigConfirmStringsTest*'
+          --tests '*KatexOptionsTest*'
+          --tests '*ToolTitleReminderTest*'
+          --tests '*UserMessageTimeTest*'
+          --tests '*SubagentQueueAlignIosWindowsTest*'
+          --tests '*UserAskCoreTest*'
+          --tests '*ChatCompletionsToolPairingTest*'
+          --tests '*SubAgentTerminationTest*'
           -Dorg.gradle.jvmargs="-Xmx6g -Dfile.encoding=UTF-8"
           -Pkotlin.daemon.jvmargs=-Xmx4g
           --stacktrace

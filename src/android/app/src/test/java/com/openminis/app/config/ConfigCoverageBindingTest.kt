@@ -138,18 +138,6 @@ class ConfigCoverageBindingTest {
     private val subAgents by lazy { source("config/collections/SubAgentsCollection.kt") }
 
     @Test
-    fun `sub agent paths match the iOS collection`() {
-        val ios = File("../../ios/Shared/Config/Collections/SubAgentsCollection.swift")
-        assertTrue("iOS source not found: ${ios.absolutePath}", ios.isFile)
-        val iosLeaves = Regex("""path: "subagents\.\\\(seg\)\.(\w+)"""").findAll(ios.readText()).map { it.groupValues[1] }.toSet()
-        val androidLeaves = Regex("""path = "subagents\.\${'$'}seg\.(\w+)"""").findAll(subAgents).map { it.groupValues[1] }.toSet()
-        assertTrue("iOS leaves: $iosLeaves", iosLeaves.size >= 6)
-        assertEquals(iosLeaves, androidLeaves)
-        assertTrue(subAgents.contains("path = \"subagents.order\""))
-        assertTrue(subAgents.contains("path = \"subagents\""))
-    }
-
-    @Test
     fun `the built-in is addressed by the iOS alias and by its stored id`() {
         assertEquals("general", SubAgentsCollection.BUILT_IN_ALIAS)
         assertEquals("general", SubAgentsCollection.pathSegment(SubAgentDefinition.BUILT_IN_ID))

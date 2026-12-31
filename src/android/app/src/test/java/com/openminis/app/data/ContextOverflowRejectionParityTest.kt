@@ -5,7 +5,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 /**
  * Which provider rejections Android recognises as "the request has too many
@@ -29,34 +28,6 @@ import java.io.File
  * until production is fixed.
  */
 class ContextOverflowRejectionParityTest {
-
-    private val repoRoot: File by lazy {
-        var dir: File? = ProductionSources.mainRoot()
-        while (dir != null && !File(dir, "src/ios").isDirectory) dir = dir.parentFile
-        requireNotNull(dir) { "repo root with src/ios not found" }
-    }
-
-    private fun iosMarkers(): List<String> {
-        val src = File(repoRoot, "src/ios/Agent/Chat/ContextPolicy.swift").readText()
-        val start = src.indexOf("static let overflowMarkers = [")
-        require(start >= 0) { "iOS overflowMarkers not found" }
-        val body = src.substring(start, src.indexOf(']', start))
-        return Regex("\"([^\"]+)\"").findAll(body).map { it.groupValues[1] }.toList()
-    }
-
-    @Test
-    fun `iOS marker list was read`() {
-        val markers = iosMarkers()
-        assertTrue("expected a non-trivial list, got $markers", markers.size >= 10)
-        assertTrue(markers.contains("prompt is too long"))
-    }
-
-    /** EXPECTED TO FAIL until fixed: "exceeds the context window" / "input exceeds the context" are iOS-only. */
-    @Test
-    fun `every iOS overflow wording is an overflow on Android too`() {
-        val missing = iosMarkers().filterNot { ContextOverflowGuard.isContextOverflow(400, "[400] $it") }
-        assertEquals("iOS markers Android does not recognise", emptyList<String>(), missing)
-    }
 
     /**
      * OpenMinis#133 over HTTP. OpenAIProvider.mapHttpError keeps only

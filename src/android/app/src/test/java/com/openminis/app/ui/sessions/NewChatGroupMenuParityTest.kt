@@ -1,6 +1,5 @@
 package com.openminis.app.ui.sessions
 
-import com.openminis.app.IosSources
 import com.openminis.app.ProductionSources
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -49,22 +48,6 @@ class NewChatGroupMenuParityTest {
 
     @Test fun `the menu lists at most ten groups, as iOS's prefix(10)`() {
         assertTrue(source.contains("modelGroups.take(10)"))
-        val ios = IosSources.declaring("var homeNewChatToolbarButton: some View")
-        assertTrue(ios.contains("config.modelGroups.prefix(10)"))
-    }
-
-    @Test fun `the menu title is iOS's New Chat with Group section, worded as iOS in en, zh-Hans and zh-Hant`() {
-        assertTrue(chatFab.contains("R.string.sessionlist_new_chat_with_group"))
-        val ios = IosSources.declaring("var homeNewChatToolbarButton: some View")
-        assertTrue(ios.contains("""Section(AppLocalized("New Chat with Group"))"""))
-        val xc = File(IosSources.root, "Localizable.xcstrings").readText()
-        for ((androidDir, iosLocale) in listOf("values" to "en", "values-zh" to "zh-Hans", "values-zh-rTW" to "zh-Hant")) {
-            assertEquals(
-                "$androidDir vs iOS $iosLocale",
-                iosValue(xc, "New Chat with Group", iosLocale),
-                androidString(androidDir, "sessionlist_new_chat_with_group"),
-            )
-        }
     }
 
     private fun androidString(dir: String, name: String): String {
@@ -73,12 +56,4 @@ class NewChatGroupMenuParityTest {
         return m?.groupValues?.get(1) ?: error("$name missing in $dir")
     }
 
-    /** The catalog value of [key] in [locale], read as text (the file is one 80k-line JSON). */
-    private fun iosValue(xc: String, key: String, locale: String): String {
-        val entry = xc.substringAfter("\n    \"$key\" : {", "")
-        assertTrue("$key not in Localizable.xcstrings", entry.isNotEmpty())
-        val loc = entry.substringAfter("\"$locale\" : {", "")
-        assertTrue("$key has no $locale", loc.isNotEmpty())
-        return Regex(""""value" : "([^"]*)"""").find(loc)!!.groupValues[1]
-    }
 }
