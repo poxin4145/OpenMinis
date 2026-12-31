@@ -84,7 +84,13 @@ every later connection — a changed fingerprint refuses the connection
 until you clear it in the server's settings after verifying out of
 band. Running commands asks for confirmation once per session;
 dangerous commands (recursive deletes, shutdown/reboot, firewall and
-user changes, raw disk writes, …) always prompt. RSA/ECDSA keys work
+user changes, raw disk writes, …) always prompt. Connections send
+SSH keepalives every 30 s so long, quiet commands are not dropped by
+idle timeouts, and a failed connection attempt is retried up to three
+times with backoff (auth failures and host-key mismatches are never
+retried). A command that disconnects mid-execution is not re-run,
+since how far it got on the server is unknown — run long jobs under
+`nohup`/`tmux` on the server and poll them instead. RSA/ECDSA keys work
 everywhere; Ed25519 keys need a recent Android version.
 
 ---

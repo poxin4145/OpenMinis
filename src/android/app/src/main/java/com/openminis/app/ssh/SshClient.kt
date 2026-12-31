@@ -32,7 +32,22 @@ object SshClient {
     private const val CONNECT_TIMEOUT_MS = 15_000
     private const val MAX_OUTPUT_CHARS = 30_000
 
-    class SshException(message: String) : Exception(message)
+    /** Send an SSH keepalive every 30 s so idle NAT/firewall mappings and
+     *  server ClientAlive timeouts do not drop long, quiet commands. */
+    private const val SERVER_ALIVE_INTERVAL_MS = 30_000
+
+    /** Give up after this many unanswered keepalives (~90 s of silence). */
+    private const val SERVER_ALIVE_COUNT_MAX = 3
+
+    /** Connection attempts before giving up (command not sent yet). */
+    private const val CONNECT_ATTEMPTS = 3
+
+    class SshException(
+        message: String,
+        /** False for failures retrying cannot fix: missing/bad credentials,
+         *  auth rejection, host-key mismatch. */
+        val retryable: Boolean = true,
+    ) : Exception(message)
 
     data class ExecResult(
         val stdout: String,
@@ -45,7 +60,7 @@ object SshClient {
     /** Connect and disconnect; returns the host key fingerprint seen. */
     suspend fun testConnection(context: Context, profile: SshServerProfile): String =
         withContext(Dispatchers.IO) {
-            val session = connect(context, profile)
+            val session = connectWithRetry(context, profile)
             try {
                 SshServerStore.get(context, profile.id)?.hostKeyFingerprint
                     ?: profile.hostKeyFingerprint
@@ -61,7 +76,7 @@ object SshClient {
         command: String,
         timeoutSeconds: Int = 120,
     ): ExecResult = withContext(Dispatchers.IO) {
-        val session = connect(context, profile)
+        val session = connectWithRetry(context, profile)
         try {
             val channel = session.openChannel("exec") as ChannelExec
             channel.setCommand(command)
@@ -143,7 +158,7 @@ object SshClient {
         profile: SshServerProfile,
         block: (ChannelSftp) -> T,
     ): T {
-        val session = connect(context, profile)
+        val session = connectWithRetry(context, profile)
         try {
             val channel = session.openChannel("sftp") as ChannelSftp
             channel.connect(CONNECT_TIMEOUT_MS)
@@ -161,6 +176,31 @@ object SshClient {
         }
     }
 
+    /**
+     * Connect, retrying transient network failures with backoff
+     * (1 s, then 2 s). Only the connection phase is retried: no command
+     * or file transfer has started yet, so nothing can run twice.
+     * A command that disconnects mid-execution is NOT re-run, because
+     * how far it got on the server is unknown.
+     */
+    private fun connectWithRetry(context: Context, profile: SshServerProfile): Session {
+        var lastError: SshException? = null
+        for (attempt in 1..CONNECT_ATTEMPTS) {
+            try {
+                return connect(context, profile)
+            } catch (e: SshException) {
+                if (!e.retryable || attempt == CONNECT_ATTEMPTS) throw e
+                lastError = e
+                AppLogger.info(
+                    TAG,
+                    "connect to ${profile.name} failed (attempt $attempt/$CONNECT_ATTEMPTS), retrying: ${e.message}",
+                )
+                Thread.sleep(1000L shl (attempt - 1))
+            }
+        }
+        throw lastError ?: SshException("Could not connect to ${profile.name}")
+    }
+
     private fun connect(context: Context, profile: SshServerProfile): Session {
         val jsch = JSch()
         when (profile.authType) {
@@ -169,6 +209,7 @@ object SshClient {
                     throw SshException(
                         "No password saved for server '${profile.name}'. " +
                             "Ask the user to add it in Settings > SSH Servers.",
+                        retryable = false,
                     )
                 }
             }
@@ -177,6 +218,7 @@ object SshClient {
                     ?: throw SshException(
                         "No private key saved for server '${profile.name}'. " +
                             "Ask the user to add it in Settings > SSH Servers.",
+                        retryable = false,
                     )
                 try {
                     jsch.addIdentity(
@@ -191,6 +233,7 @@ object SshClient {
                         "The saved private key for '${profile.name}' could not be loaded " +
                             "(${e.message}). RSA/ECDSA keys work everywhere; Ed25519 needs a " +
                             "recent Android version.",
+                        retryable = false,
                     )
                 }
             }
@@ -230,6 +273,9 @@ object SshClient {
         }
         session.setConfig("StrictHostKeyChecking", "yes")
         session.setConfig("PreferredAuthentications", "publickey,password,keyboard-interactive")
+        session.setConfig("TCPKeepAlive", "yes")
+        session.setServerAliveInterval(SERVER_ALIVE_INTERVAL_MS)
+        session.setServerAliveCountMax(SERVER_ALIVE_COUNT_MAX)
         try {
             session.connect(CONNECT_TIMEOUT_MS)
         } catch (e: JSchException) {
@@ -239,10 +285,15 @@ object SshClient {
                         "Saved: ${profile.hostKeyFingerprint}. Presented: $presentedFingerprint. " +
                         "Refusing to connect. If the server was rebuilt, the user must clear " +
                         "the saved fingerprint in Settings > SSH Servers after verifying it.",
+                    retryable = false,
                 )
             }
+            // Auth rejection will not fix itself and repeated attempts can
+            // trip server lockouts, so it is never retried.
+            val authFailed = e.message?.contains("Auth fail", ignoreCase = true) == true
             throw SshException(
                 "Could not connect to ${profile.name} (${profile.displayTarget}): ${e.message}",
+                retryable = !authFailed,
             )
         }
         return session
