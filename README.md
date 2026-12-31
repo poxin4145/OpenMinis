@@ -38,6 +38,8 @@ Official website: **[openminis.app](https://openminis.app)**
 | **Skills & memory** | Extensible skills plus persistent memory across sessions. |
 | **Workspaces** | Organise work into separate contexts, addressable via `minis://workspace/`. |
 | **Native offloads** | Heavy or platform-specific work is handed to native code instead of the sandbox. |
+| **GitHub direct** | Connect a GitHub Personal Access Token (Settings > GitHub) and the agent can list repositories, read and commit files, create branches and pull requests, and check Issues/PRs/Actions. |
+| **SSH direct** | Save your servers (Settings > SSH Servers, password or private key) and the agent can run commands and transfer files over SSH/SFTP. |
 
 ---
 
@@ -59,6 +61,31 @@ A few things people actually use it for:
 **→ [OpenMinis/AwesomeMinis](https://github.com/OpenMinis/AwesomeMinis)** — a curated,
 community-contributed collection of use cases and workflows across health,
 productivity, research, finance and developer tooling.
+
+---
+
+## GitHub & SSH direct connections (android-only branch)
+
+**GitHub** — Settings > GitHub. Create a *fine-grained* Personal Access
+Token on GitHub (Settings > Developer settings > Personal access tokens >
+Fine-grained tokens) and grant only what the agent needs, for only the
+repositories you choose: Contents (read/write), Pull requests
+(read/write), Issues (read), Actions (read), Metadata (read). The token
+is verified against `GET /user`, stored encrypted on-device
+(Keystore-backed), and never sent to the model. Read actions run
+immediately; commits, branch creation and pull requests ask for your
+confirmation first (adjustable in Settings > Permissions).
+
+**SSH** — Settings > SSH Servers. Add a server with password or private
+key (optional passphrase) authentication; credentials are stored
+encrypted on-device and never sent to the model. The server's host key
+fingerprint is recorded on first connection (TOFU) and verified on
+every later connection — a changed fingerprint refuses the connection
+until you clear it in the server's settings after verifying out of
+band. Running commands asks for confirmation once per session;
+dangerous commands (recursive deletes, shutdown/reboot, firewall and
+user changes, raw disk writes, …) always prompt. RSA/ECDSA keys work
+everywhere; Ed25519 keys need a recent Android version.
 
 ---
 
