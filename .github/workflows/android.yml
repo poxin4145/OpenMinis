@@ -69,20 +69,45 @@ jobs:
           mkdir -p src/android/app/libs
           cp deps/build/rclone/rclone.aar src/android/app/libs/rclone.aar
 
+      # Fixed release signing: decode the keystore from Actions Secrets
+      # so every build carries the same certificate and installs as an
+      # in-place update. Without the secrets (e.g. fork PRs, where
+      # secrets are unavailable) the build falls back to debug signing
+      # instead of failing; such APKs cannot update a fixed-signed
+      # install. The secret values are never printed.
+      - name: Prepare signing keystore
+        env:
+          MINIS_KEYSTORE_BASE64: ${{ secrets.MINIS_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$MINIS_KEYSTORE_BASE64" ]; then
+            printf '%s' "$MINIS_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/minis.p12"
+            chmod 600 "$RUNNER_TEMP/minis.p12"
+            echo "MINIS_KEYSTORE_PATH=$RUNNER_TEMP/minis.p12" >> "$GITHUB_ENV"
+            echo "Fixed signing keystore prepared."
+          else
+            echo "::warning::MINIS_KEYSTORE_BASE64 secret missing; falling back to debug signing (APK will not update fixed-signed installs)."
+          fi
+
       # No unit tests / lint in CI (owner's choice): build the APK only.
       # The Kotlin compiler OOMs at the repo default -Xmx2048m on this
       # codebase (1M+ lines); the runner has 16 GB, so the Build APK step
       # gives Gradle and the Kotlin daemon real headroom.
-      # Installable APK for sideloading. Without the maintainer keystore
-      # env vars the release build falls back to debug signing, which is
-      # fine for personal installs (updates must keep the same signing).
       - name: Build APK
         working-directory: src/android
+        env:
+          MINIS_KEYSTORE_PATH: ${{ env.MINIS_KEYSTORE_PATH }}
+          MINIS_KEYSTORE_PASSWORD: ${{ secrets.MINIS_KEYSTORE_PASSWORD }}
         run: >-
           ./gradlew :app:assembleGithubRelease
           -Dorg.gradle.jvmargs="-Xmx6g -Dfile.encoding=UTF-8"
           -Pkotlin.daemon.jvmargs=-Xmx4g
           --stacktrace
+
+      - name: Print APK signing certificate
+        run: |
+          APK=$(ls src/android/app/build/outputs/apk/github/release/*.apk | head -1)
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$APKSIGNER" verify --print-certs "$APK" | grep -E 'Signer #1 certificate (SHA-256 digest|DN)'
 
       - name: Upload APK
         uses: actions/upload-artifact@v4

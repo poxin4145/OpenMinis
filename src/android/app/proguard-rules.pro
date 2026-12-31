@@ -48,3 +48,16 @@
 # at runtime in release builds only.
 -keep class com.jcraft.jsch.** { *; }
 -dontwarn com.jcraft.jsch.**
+
+# BouncyCastle lightweight crypto used by JSch's bc.* classes
+# (ssh-ed25519, curve25519, chacha20-poly1305, ML-KEM on Android).
+# Keep the crypto/math/util/asn1/pqc trees so R8 cannot strip or
+# rename classes reached reflectively inside BouncyCastle; the JCA
+# provider classes (org.bouncycastle.jce/jcajce) stay shrinkable
+# because we never register the provider.
+-keep class org.bouncycastle.crypto.** { *; }
+-keep class org.bouncycastle.math.** { *; }
+-keep class org.bouncycastle.util.** { *; }
+-keep class org.bouncycastle.asn1.** { *; }
+-keep class org.bouncycastle.pqc.** { *; }
+-dontwarn org.bouncycastle.**

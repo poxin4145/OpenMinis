@@ -202,7 +202,48 @@ object SshClient {
         throw lastError ?: SshException("Could not connect to ${profile.name}")
     }
 
+    /**
+     * BouncyCastle classes JSch's bc.* implementations need on Android
+     * for ssh-ed25519 host keys, curve25519 kex and chacha20-poly1305.
+     * JSch checks algorithm availability by instantiating its bc.*
+     * classes; if BouncyCastle were missing/shrunk away it would
+     * silently drop ssh-ed25519 from the proposal and Ed25519-only
+     * servers would fail negotiation. We deliberately do NOT register
+     * BouncyCastle as a JCA provider: JSch uses its lightweight API
+     * directly, and Android already ships a stripped provider named
+     * "BC" whose replacement would change app-wide crypto defaults.
+     * This check only logs, so a packaging regression is diagnosable
+     * from the app log instead of a bare negotiation failure.
+     */
+    internal val requiredCryptoClasses = listOf(
+        "org.bouncycastle.crypto.signers.Ed25519Signer",
+        "org.bouncycastle.crypto.params.X25519PrivateKeyParameters",
+        "org.bouncycastle.crypto.engines.ChaChaEngine",
+        "org.bouncycastle.crypto.macs.Poly1305",
+    )
+
+    @Volatile
+    private var cryptoChecked = false
+
+    internal fun ensureCryptoAlgorithms() {
+        if (cryptoChecked) return
+        cryptoChecked = true
+        val missing = requiredCryptoClasses.filter { name ->
+            runCatching { Class.forName(name) }.isFailure
+        }
+        if (missing.isEmpty()) {
+            AppLogger.info(TAG, "BouncyCastle SSH algorithms available (ed25519/curve25519/chacha20)")
+        } else {
+            AppLogger.info(
+                TAG,
+                "WARNING: BouncyCastle classes missing $missing; " +
+                    "ssh-ed25519 host keys will fail negotiation",
+            )
+        }
+    }
+
     private fun connect(context: Context, profile: SshServerProfile): Session {
+        ensureCryptoAlgorithms()
         val jsch = JSch()
         when (profile.authType) {
             SshAuthType.PASSWORD -> {

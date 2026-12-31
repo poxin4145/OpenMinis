@@ -41,6 +41,15 @@ android {
             // JSch and jspecify both ship this OSGi manifest; it is not
             // needed at runtime on Android.
             excludes += "META-INF/versions/9/OSGI-INF/MANIFEST.MF"
+            // BouncyCastle jar signature + JCA provider service entry:
+            // we use only its lightweight crypto API (via JSch's bc.*
+            // classes) and deliberately do not register it as a JCA
+            // provider (Android already ships a stripped provider named
+            // "BC"; registering ours app-wide would change crypto
+            // defaults for the whole app).
+            excludes += "META-INF/BCRSA204.SF"
+            excludes += "META-INF/BCRSA204.RSA"
+            excludes += "META-INF/services/java.security.Provider"
         }
     }
     namespace = "com.openminis.app"
@@ -600,10 +609,20 @@ dependencies {
     implementation(group = "", name = "rclone", ext = "aar")
 
     // SSH/SFTP direct server access (Settings > SSH Servers, `ssh` tool).
-    // Maintained JSch fork; pure Java, minSdk 26 compatible. No
-    // BouncyCastle: RSA/ECDSA keys work via JCA, Ed25519 needs a recent
-    // Android JCA provider.
+    // Maintained JSch fork; pure Java, minSdk 26 compatible.
     implementation("com.github.mwiede:jsch:2.28.10")
+    // BouncyCastle lightweight crypto API for JSch. Android ignores
+    // JSch's multi-release (META-INF/versions) classes, so it runs the
+    // Java 8 variants, which delegate ssh-ed25519/ssh-ed448,
+    // curve25519/curve448, chacha20-poly1305 and ML-KEM to
+    // com.jcraft.jsch.bc.* classes backed by BouncyCastle. Without
+    // this dependency JSch's algorithm check drops ssh-ed25519 from
+    // the proposal and servers offering only an Ed25519 host key
+    // (e.g. the Freestyle SSH gateway) fail negotiation with
+    // "Algorithm negotiation fail: server_host_key". Only the
+    // lightweight API is used; the JCA provider is NOT registered
+    // (see packaging excludes above).
+    implementation("org.bouncycastle:bcprov-jdk18on:1.87")
 
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("com.squareup.okhttp3:okhttp-sse:4.12.0")
